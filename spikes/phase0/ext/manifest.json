@@ -1,0 +1,6 @@
+{ "manifest_version": 3, "name": "Safari Bridge Spike", "version": "0.0.4",
+  "description": "Throwaway feasibility test. Only has access to example.com.",
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Safari Bridge Spike" },
+  "permissions": ["nativeMessaging", "scripting", "storage", "tabs"],
+  "host_permissions": ["https://example.com/*"] }

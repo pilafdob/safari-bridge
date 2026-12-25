@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Road North</title>
+  <defs>
+    <path id="tile" d="M383.4 100.0 L640.6 100.0 C722.2 100.0 763.0 100.0 806.9 113.9 C854.9 131.3 892.7 169.1 910.1 217.1 C924.0 261.0 924.0 301.8 924.0 383.4 L924.0 640.6 C924.0 722.2 924.0 763.0 910.1 806.9 C892.7 854.9 854.9 892.7 806.9 910.1 C763.0 924.0 722.2 924.0 640.6 924.0 L383.4 924.0 C301.8 924.0 261.0 924.0 217.1 910.1 C169.1 892.7 131.3 854.9 113.9 806.9 C100.0 763.0 100.0 722.2 100.0 640.6 L100.0 383.4 C100.0 301.8 100.0 261.0 113.9 217.1 C131.3 169.1 169.1 131.3 217.1 113.9 C261.0 100.0 301.8 100.0 383.4 100.0 Z"/>
+    <clipPath id="clip"><use href="#tile"/></clipPath>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC24A"/><stop offset="0.55" stop-color="#FFE7A8"/></linearGradient><linearGradient id="tw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D8452E"/><stop offset="1" stop-color="#8E1F22"/></linearGradient>
+  </defs>
+  <g clip-path="url(#clip)">
+<rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <rect x="100" y="560" width="824" height="364" fill="#2F8F8B"/>
+    <g transform="translate(512 560) rotate(0)"><path fill="#FFFFFF" d="M0 -170 L0 0 L-34 -34 Z"/><path fill="#F8B14A" d="M0 -170 L0 0 L34 -34 Z"/></g><g transform="translate(512 560) rotate(90)"><path fill="#FFFFFF" d="M0 -170 L0 0 L-34 -34 Z"/><path fill="#F8B14A" d="M0 -170 L0 0 L34 -34 Z"/></g><g transform="translate(512 560) rotate(180)"><path fill="#FFFFFF" d="M0 -170 L0 0 L-34 -34 Z"/><path fill="#F8B14A" d="M0 -170 L0 0 L34 -34 Z"/></g><g transform="translate(512 560) rotate(270)"><path fill="#FFFFFF" d="M0 -170 L0 0 L-34 -34 Z"/><path fill="#F8B14A" d="M0 -170 L0 0 L34 -34 Z"/></g>
+    <path d="M512 560 L190 924 H512 Z" fill="#FFF8E8"/><path d="M512 560 L834 924 H512 Z" fill="#E9CFA4"/>
+    <g fill="none" stroke="#A82A25" stroke-width="22"><path d="M322 220 Q250 420 90 520 M702 220 Q774 420 934 520"/></g>
+    <g fill="url(#tw)"><path d="M294 196 H350 L356 924 H268 Z"/><path d="M730 196 H674 L668 924 H756 Z"/>
+    <rect x="320" y="244" width="384" height="46"/><rect x="320" y="350" width="384" height="36"/></g>
+    <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  </g>
+</svg>

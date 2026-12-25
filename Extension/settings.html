@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><title>Safari Bridge settings</title>
+<style>
+body{font:15px/1.5 -apple-system,system-ui;max-width:42em;margin:0 auto;padding:2em 1em}
+h1{font-size:1.5em}h2{font-size:1.1em;margin:2em 0 .5em}p{margin:.5em 0}
+button,select,input{font:inherit;min-height:28px}form{display:flex;gap:8px;flex-wrap:wrap}input[type=text]{flex:1;min-width:12em}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid #8884;overflow-wrap:anywhere}
+.now{border:1px solid #8886;border-radius:10px;padding:8px 16px}#status{font-weight:600}#stop{color:#c00}@media(prefers-color-scheme:dark){#stop{color:#ff6b6b}}.quiet{opacity:.7}[hidden]{display:none!important}
+</style>
+<h1>Safari Bridge settings</h1>
+<p id="problem" role="alert" hidden></p>
+<main id="main" hidden>
+<section class="now">
+<p id="status" role="status"></p>
+<p id="access" hidden>Safari doesn't let Safari Bridge work on every website yet. <button id="allowSites">Allow websites…</button></p>
+<p><button id="useProfile" hidden>Let Claude work in this profile</button> <button id="stop" hidden>Stop Claude</button><button id="resume" hidden>Let Claude continue</button></p>
+<p id="tab" hidden><span class="quiet">You came from</span> <b id="host"></b> <button id="share">Share that tab with Claude</button><button id="unshare">Stop sharing that tab</button></p>
+</section>
+<h2>Sites</h2>
+<p><label><input type="checkbox" id="askNewSites"> Ask me before Claude uses a site for the first time</label></p>
+<p class="quiet">A rule also covers the site's subdomains. A block always wins.</p>
+<form id="add"><input type="text" id="site" aria-label="Site" placeholder="example.com" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+  <select id="newRule" aria-label="Rule"><option value="block">Block</option><option value="ask">Ask</option><option value="allow">Allow</option></select><button>Add</button></form>
+<table><tbody id="rules"></tbody></table>
+<p id="noRules" class="quiet">No site rules yet.</p>
+<div id="scripts" hidden><h2>Code</h2>
+<p class="quiet">On these sites Claude may run its own code without asking. That code can see everything on the page, password fields included.</p>
+<table><tbody id="scriptSites"></tbody></table></div>
+<h2>Activity</h2>
+<p class="quiet">Time, site and action only. Page content and full addresses are never saved.</p>
+<p><button id="clearLog">Clear activity</button></p>
+<table><tbody id="log"></tbody></table>
+<p id="noLog" class="quiet">Nothing yet.</p>
+</main>
+<script src="settings.js"></script>
+</html>

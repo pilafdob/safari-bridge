@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Chart Dividers</title>
+  <defs>
+    <path id="tile" d="M383.4 100.0 L640.6 100.0 C722.2 100.0 763.0 100.0 806.9 113.9 C854.9 131.3 892.7 169.1 910.1 217.1 C924.0 261.0 924.0 301.8 924.0 383.4 L924.0 640.6 C924.0 722.2 924.0 763.0 910.1 806.9 C892.7 854.9 854.9 892.7 806.9 910.1 C763.0 924.0 722.2 924.0 640.6 924.0 L383.4 924.0 C301.8 924.0 261.0 924.0 217.1 910.1 C169.1 892.7 131.3 854.9 113.9 806.9 C100.0 763.0 100.0 722.2 100.0 640.6 L100.0 383.4 C100.0 301.8 100.0 261.0 113.9 217.1 C131.3 169.1 169.1 131.3 217.1 113.9 C261.0 100.0 301.8 100.0 383.4 100.0 Z"/>
+    <clipPath id="clip"><use href="#tile"/></clipPath>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F6F86"/><stop offset="1" stop-color="#173F55"/></linearGradient><linearGradient id="brass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A3"/><stop offset="1" stop-color="#D2932F"/></linearGradient><linearGradient id="b2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9B752"/><stop offset="1" stop-color="#A96A1E"/></linearGradient><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <g clip-path="url(#clip)">
+<rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <path d="M100 742 H300 Q352 742 340 800 L318 924 H100 Z" fill="#F6E6C4"/><path d="M924 742 H724 Q672 742 684 800 L706 924 H924 Z" fill="#E3C893"/>
+    <path d="M292 700 Q512 560 732 700" fill="none" stroke="#FFF7E3" stroke-width="32" stroke-linecap="round" stroke-dasharray="1 65.5" stroke-dashoffset="-32"/>
+    <path fill="url(#brass)" d="M478 262 C340 390 262 560 276 752 C334 610 414 490 540 338 Z"/>
+    <path fill="url(#b2)" d="M546 262 C684 390 762 560 748 752 C690 610 610 490 484 338 Z"/>
+    <rect x="492" y="168" width="40" height="80" rx="20" fill="url(#brass)"/>
+    <circle cx="512" cy="290" r="66" fill="url(#brass)"/><circle cx="512" cy="290" r="24" fill="#173F55"/>
+    <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  </g>
+</svg>

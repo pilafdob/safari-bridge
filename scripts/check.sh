@@ -1,0 +1,23 @@
+#!/bin/zsh
+# The debugging loop: every check that needs no Safari and no permissions, side by side.
+# Usage: scripts/check.sh [test name filter]
+set -euo pipefail
+cd "${0:a:h}/.."; mkdir -p build
+for f in Extension/*.js Tests/fixtures/*.mjs; do node --check $f; done
+if grep -n '"content_scripts"\|externally_connectable\|web_accessible' Extension/manifest.json; then echo "FAIL manifest adds page access"; exit 1; fi
+src=(Sources/BridgeCore/*.swift Tests/harness/*.swift)
+if [[ ! -x build/harness || -n $(find $src -newer build/harness) ]]; then
+  swiftc -swift-version 6 -Onone -target arm64-apple-macos27.3 $src -o build/harness
+fi
+[[ $# -gt 0 ]] && exec build/harness "$PWD" "$@"
+# Six separate test browsers, each with its own test site.
+out=$(mktemp -d); trap 'rm -rf $out' EXIT; pids=(); bad=0
+for i in {0..5}; do build/harness "$PWD" $i/6 > $out/$i & pids+=($!); done
+swift test > $out/swift 2>&1 & pids+=($!)
+Tests/sidebar/run.sh > $out/sidebar 2>&1 & pids+=($!)
+if security find-identity -v -p codesigning | grep -q "Apple Development"; then Tests/connection.sh > $out/connection & pids+=($!)
+else echo "SKIPPED connection checks: no Apple Development certificate"; fi
+for p in $pids; do wait $p || bad=1; done
+cat $out/<0-5> $out/sidebar $out/connection(N); grep -v " started\.$" $out/swift | tail -n ${${bad/0/2}/1/40}
+(( bad )) && { echo "CHECK FAILED"; exit 1; }
+echo "CHECK PASSED"

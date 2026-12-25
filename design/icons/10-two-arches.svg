@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Two Arches</title>
+  <defs>
+    <path id="tile" d="M383.4 100.0 L640.6 100.0 C722.2 100.0 763.0 100.0 806.9 113.9 C854.9 131.3 892.7 169.1 910.1 217.1 C924.0 261.0 924.0 301.8 924.0 383.4 L924.0 640.6 C924.0 722.2 924.0 763.0 910.1 806.9 C892.7 854.9 854.9 892.7 806.9 910.1 C763.0 924.0 722.2 924.0 640.6 924.0 L383.4 924.0 C301.8 924.0 261.0 924.0 217.1 910.1 C169.1 892.7 131.3 854.9 113.9 806.9 C100.0 763.0 100.0 722.2 100.0 640.6 L100.0 383.4 C100.0 301.8 100.0 261.0 113.9 217.1 C131.3 169.1 169.1 131.3 217.1 113.9 C261.0 100.0 301.8 100.0 383.4 100.0 Z"/>
+    <clipPath id="clip"><use href="#tile"/></clipPath>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3B2A63"/><stop offset="1" stop-color="#1C1238"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB37A"/><stop offset="1" stop-color="#E9603F"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D9A8FF"/><stop offset="1" stop-color="#8357E0"/></linearGradient><clipPath id="u"><rect x="100" y="100" width="824" height="440"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+<rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <g clip-path="url(#u)" fill="none" stroke-width="150"><circle cx="250" cy="560" r="265" stroke="url(#a)"/><circle cx="774" cy="560" r="265" stroke="url(#b)"/></g>
+    <path d="M512 343.3 A340 340 0 0 0 434 560 H512 Z" fill="#FFFFFF"/><path d="M512 343.3 A340 340 0 0 1 590 560 H512 Z" fill="#FFDCC0"/>
+    <rect x="100" y="540" width="824" height="48" fill="#FFF6EA"/>
+    <path d="M512 784.7 A340 340 0 0 1 435 588 H512 Z" fill="#8E78C4"/><path d="M512 784.7 A340 340 0 0 0 589 588 H512 Z" fill="#6A549F"/>
+    <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="10"/>
+  </g>
+</svg>

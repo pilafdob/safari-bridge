@@ -1,0 +1,7 @@
+{
+  "enabledPlugins": {
+    "swift-lsp@claude-plugins-official": true,
+    "mcp-server-dev@claude-plugins-official": true,
+    "swiftui-guidance-for-macos@anthropic-plugin-directory": true
+  }
+}
