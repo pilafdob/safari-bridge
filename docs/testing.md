@@ -7,12 +7,13 @@ Edit, run `scripts/check.sh`, read the failures, fix, repeat. It needs no Safari
 | `scripts/check.sh` | Everything below that runs alone: six test browsers, the sidebar, Swift tests and socket checks, side by side | about 35 s, plus a rebuild if Swift changed |
 | `scripts/check.sh links` | Only the groups whose name contains "links" | a few seconds |
 | `scripts/check-the-checks.sh` | Removes protections in throwaway copies and confirms the checks fail | about 1-2 minutes, because Swift copies are rebuilt |
-| `scripts/build.sh` | Builds and signs `build/Safari Bridge.app` | about 10 s |
+| `scripts/build.sh` | Builds and signs `build/<version>.noindex/Cablespan.app` | about 10 s |
 | `python3 -I Tests/helper.py` | Talks MCP to the real signed helper and app, including an app restart. Doesn't change Safari | a few seconds |
 | `python3 -I Tests/safari.py --share` | Everything in the user's real Safari, on the test site only. Needs [setup.md](setup.md) | about a minute |
-| `python3 -I Tests/safari.py --idle` | That Claude keeps its tab while Safari stops the idle extension. Run nothing else in Safari Bridge meanwhile | 3 minutes |
+| `python3 -I Tests/safari.py --idle` | That Claude keeps its tab while Safari stops the idle extension. Run nothing else in Cablespan meanwhile | 3 minutes |
 | `python3 -I Tests/safari.py --ask` | Page code and uploads in real Safari. You click Allow Once three times | under a minute |
-| `scripts/restart.sh` | Restarts the app after a build. Never touches Safari | a second |
+| `Tests/update.sh` | What the updater installs and refuses, on copies in a temporary folder. Part of `check.sh` | about 15 s |
+| `scripts/install.sh` | Puts a build in Applications and opens it. Never touches Safari | a few seconds |
 
 ## How it works
 

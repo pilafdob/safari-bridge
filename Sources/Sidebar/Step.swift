@@ -36,6 +36,7 @@ struct Step: Identifiable, Equatable {
   static func needsNoQuestion(_ tool: String, _ input: [String: Any]) -> Bool {
     switch name(tool) {
     case "tabs_context", "tabs_create", "tabs_close", "get_page_text", "read_page", "find", "read_console_messages", "read_network_requests", "resize_window", "file_upload": true
+    case "safari_windows": !["reload", "duplicate"].contains(input["action"] as? String ?? "reload")
     case "computer": ["screenshot", "zoom", "scroll", "scroll_to", "wait"].contains(input["action"] as? String ?? "")
     default: false
     }
@@ -69,6 +70,10 @@ struct Step: Identifiable, Equatable {
     case "file_upload": return ("Upload \((input["paths"] as? [String] ?? []).joined(separator: ", "))", "arrow.up.doc")
     case "read_console_messages": return ("Read console", "terminal")
     case "read_network_requests": return ("Read network activity", "network")
+    case "safari_windows":
+      let a = text("action"), words = ["list": "Look at the windows", "open": "Open a window", "move_tabs": "Move tabs", "arrange": "Arrange windows", "resize": "Resize a window", "minimize": "Minimise a window", "restore": "Bring a window back",
+                                       "close": "Close Claude's window", "show_tab": "Show a tab", "reload": "Reload the page", "duplicate": "Duplicate the tab", "reader": "Switch reader view"]
+      return (words[a] ?? "Use Safari's windows: \(short(a))", "macwindow.on.rectangle")
     case "resize_window": return ("Resize Claude's window", "arrow.up.left.and.arrow.down.right")
     case "computer":
       switch text("action") {

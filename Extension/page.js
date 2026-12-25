@@ -465,8 +465,8 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
       sign.style.cssText = "all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important";
       // Styles are set one by one, because a page's security policy can forbid style sheets.
       const edge = document.createElement("div"), label = document.createElement("div");
-      edge.style.cssText = "position:absolute;inset:0;box-shadow:inset 0 0 0 3px #d97757";
-      label.style.cssText = "position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#d97757;color:#1a1a1a;font:600 13px -apple-system,system-ui;white-space:nowrap";
+      edge.style.cssText = "position:absolute;inset:0;box-shadow:inset 0 0 0 3px #ee6d3b";
+      label.style.cssText = "position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#ee6d3b;color:#1a1a1a;font:600 13px -apple-system,system-ui;white-space:nowrap";
       label.textContent = "Claude is working here";
       edge.append(label); sign.attachShadow({ mode: "closed" }).append(edge);
       document.documentElement.append(sign);

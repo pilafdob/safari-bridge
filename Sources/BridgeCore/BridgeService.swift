@@ -20,7 +20,11 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   var log: (LogEntry) -> Void = { _ in }
   var readLog: () -> [LogEntry] = { [] }
   var clearLog: () -> Void = {}
-  var toggleSidebar: () -> Void = {}
+  /// Told whether the Safari window is in full screen.
+  var toggleSidebar: (Bool) -> Void = { _ in }
+  var updater: Updater?
+  /// The part of the screen windows may fill, and what to do once they were arranged. The sidebar needs its own strip.
+  var desk: () -> CGRect = { CGRect(x: 0, y: 25, width: 1440, height: 800) }, arranged: (CGRect) -> Void = { _ in }
   var changed: (Saved) -> Void = { _ in }
   /// Right after the app starts, calls wait until this moment for Safari to connect.
   var connectBy = Date.distantPast
@@ -93,6 +97,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "file_upload": return try await upload(try await ownedTab(args), args)
     case "read_console_messages": return try await console(try await ownedTab(args), args)
     case "read_network_requests": return try await network(try await ownedTab(args), args)
+    case "safari_windows": return try await windowTool(args)
     case "resize_window": return try await resize(try await ownedTab(args), args)
     default: throw Failure("Unknown tool: \(tool)")
     }
@@ -163,12 +168,12 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   }
 
   /// The tabs the client asking now may use.
-  private var mine: [Int: Tab] { Caller.isSidebar ? tabs : tabs.filter { !$0.value.sidebarOnly } }
+  var mine: [Int: Tab] { Caller.isSidebar ? tabs : tabs.filter { !$0.value.sidebarOnly } }
 
   // MARK: The user's open tabs, for the sidebar only
 
   /// Lists them without touching the pages. Private windows and blocked sites are left out.
-  private func describeOpenTabs() async throws -> String {
+  func describeOpenTabs() async throws -> String {
     let r = try await ask("tabs", [:]); var lines: [String] = [], now: [Int: String] = [:]
     for t in r["tabs"] as? [[String: Any]] ?? [] {
       guard let id = (t["id"] as? NSNumber)?.intValue, let url = (t["url"] as? String).flatMap(URL.init), let site = PolicyEngine.site(of: url), let origin = t["origin"] as? String else { continue }
@@ -196,8 +201,8 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     for (id, tab) in tabs where tab.shared && tab.sidebarOnly { tabs[id] = nil; Task { _ = try? await ask("drop", ["id": id]) } }
   }
 
-  private func describeTabs() async throws -> String {
-    guard !mine.isEmpty else { return "Claude has no tabs. Use tabs_create, or, if the user means a page they have open, ask them to share that tab in Safari Bridge's settings." }
+  func describeTabs() async throws -> String {
+    guard !mine.isEmpty else { return "Claude has no tabs. Use tabs_create, or, if the user means a page they have open, ask them to share that tab in \(Product.name)'s settings." }
     var lines: [String] = []
     for id in mine.keys.sorted() {
       guard let tab = tabs[id] else { continue }
@@ -215,8 +220,8 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     return lines.joined(separator: "\n")
   }
 
-  func openTab() async throws -> Int {
-    let r = try await ask("open", ["reuse": Caller.isSidebar])
+  func openTab(newWindow: Bool = false) async throws -> Int {
+    let r = try await ask("open", ["reuse": Caller.isSidebar && !newWindow, "newWindow": newWindow])
     guard let id = (r["tabId"] as? NSNumber)?.intValue else { throw Failure("Safari didn't open a tab.") }
     tabs[id] = Tab(shared: false, sidebarOnly: Caller.isSidebar)
     return id
@@ -224,14 +229,14 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
 
   func tabInfo(_ id: Int) async throws -> (URL?, String) {
     let r = try await ask("info", ["tabId": id])
-    if r["hidden"] as? Bool == true { throw Failure("Safari hides this page from Safari Bridge. Ask the user to allow it on every website: Safari > Settings > Extensions > Safari Bridge.") }
+    if r["hidden"] as? Bool == true { throw Failure("Safari hides this page from \(Product.name). Ask the user to allow it on every website: Safari > Settings > Extensions > \(Product.name).") }
     let text = r["url"] as? String ?? ""
     guard !text.isEmpty else { return (nil, "") }
     guard let url = URL(string: text) else { throw Failure("Safari returned an address that can't be checked.") }
     return (url, r["title"] as? String ?? "")
   }
 
-  private func ownedTab(_ args: [String: Any]) async throws -> Int {
+  func ownedTab(_ args: [String: Any]) async throws -> Int {
     try requireProfile()
     guard let n = args["tabId"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue == Double(n.intValue) else { throw Failure("A tabId is needed. Use tabs_context to get one.") }
     // Same answer whether or not the tab exists, so Claude can't probe for the user's tabs.
@@ -243,9 +248,9 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     return n.intValue
   }
 
-  private func requireProfile() throws {
-    guard !profiles.isEmpty else { throw Failure("Safari isn't connected. Ask the user to open Safari and turn on the Safari Bridge extension.") }
-    guard let p = policy.settings.profile else { throw Failure("Ask the user to click the Safari Bridge button in Safari's toolbar and choose \"Let Claude work in this profile\".") }
+  func requireProfile() throws {
+    guard !profiles.isEmpty else { throw Failure("Safari isn't connected. Ask the user to open Safari and turn on the \(Product.name) extension.") }
+    guard let p = policy.settings.profile else { throw Failure("Ask the user to click the \(Product.name) button in Safari's toolbar and choose \"Let Claude work in this profile\".") }
     guard profiles[p] != nil else { throw Failure("The Safari profile chosen for Claude isn't connected. Ask the user to open a window in it.") }
   }
 
@@ -301,7 +306,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "reply": if isClaude, let id = m["id"] as? String { finish(id, .success(m)) }
     case "closed": if isClaude, let tab { tabs[tab] = nil }
     // Everything below comes from the user's clicks on the toolbar button and settings page.
-    case "sidebar": if isClaude { toggleSidebar() }
+    case "sidebar": if isClaude { toggleSidebar(m["fullScreen"] as? Bool ?? false) }
     case "useProfile": policy.settings.profile = profile; useRun(of: profile)
     case "share": if isClaude, let tab { tabs[tab] = Tab(shared: true); record("", "share tab", "by user") }
     case "unshare": if isClaude, let tab { tabs[tab] = nil; record("", "unshare tab", "by user") }
@@ -312,8 +317,11 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "resume": policy.stopped = false
     case "askNewSites": if let on = m["on"] as? Bool { policy.settings.askNewSites = on }
     case "clearLog": clearLog()
+    case "autoUpdate": if let on = m["on"] as? Bool { policy.settings.autoUpdate = on }
+    case "checkUpdate": Task { await updater?.check() }
+    case "installUpdate": Task { await updater?.install() }
     case "config":
-      return ["ok": true, "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(),
+      return ["ok": true, "version": Version.current, "autoUpdate": policy.settings.autoUpdate, "update": updateState, "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(),
               "log": readLog().suffix(200).reversed().map { ["time": $0.time.timeIntervalSince1970 * 1000, "site": $0.site, "action": $0.action, "outcome": $0.outcome] as [String: Any] }]
     case "state": break
     default: return [:]
@@ -324,6 +332,18 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     if let tab, isClaudeNow { state["tab"] = tabs[tab].map { $0.shared ? "shared" : "claude" } ?? "private" }
     if let s = m["url"] as? String, let site = URL(string: s).flatMap(PolicyEngine.site) { state["site"] = site; state["rule"] = policy.rule(for: site)?.rawValue ?? "default" }
     return state
+  }
+
+  private var updateState: [String: Any] {
+    switch updater?.state {
+    case nil: ["kind": "none"]
+    case .idle: ["kind": "idle"]
+    case .checking: ["kind": "checking"]
+    case .current: ["kind": "current"]
+    case .available(let v): ["kind": "available", "version": v]
+    case .installing: ["kind": "installing"]
+    case .failed(let why): ["kind": "failed", "why": why]
+    }
   }
 
   func stop() {

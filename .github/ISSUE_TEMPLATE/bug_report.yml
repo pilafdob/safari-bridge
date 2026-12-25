@@ -1,0 +1,40 @@
+name: Bug report
+description: Something in Cablespan doesn't work as it should.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. **Please remove anything personal first**, such as page text, addresses and account names. For security problems, use [a private report](https://github.com/pilafdob/safari-bridge/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What did you see, and what did you expect? Quote the exact message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Ask Claude "…"
+        3. See …
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you use it?
+      options: [Sidebar, Claude Code, Claude desktop chat, Settings or setup]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "Cablespan 0.1.0, macOS 27.4, Safari 27.4"
+    validations:
+      required: true

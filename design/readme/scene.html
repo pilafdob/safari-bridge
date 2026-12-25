@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>README scene</title>
+<!-- A made-up page beside the real sidebar, which the app draws itself. #1 to #3 are the moments of the demo, #windows and #social the other pictures. -->
+<style>
+*{box-sizing:border-box}body{margin:0;width:1200px;height:800px;background:linear-gradient(160deg,#d9dde3,#aeb6c0);font:15px/1.45 -apple-system;color:#20242a;overflow:hidden}
+.win{position:absolute;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 12px 40px #0004,0 0 0 1px #0002}
+.bar{height:44px;background:#f1f2f4;border-bottom:1px solid #d9dbdf;display:flex;align-items:center;gap:8px;padding:0 14px}.bar i{width:12px;height:12px;border-radius:50%;background:#c9ccd1}
+.bar b{margin:0 auto;background:#fff;border:1px solid #dfe1e5;border-radius:8px;padding:4px 44px;font-weight:400;color:#5b626c;font-size:13px}.bar img{width:22px;height:22px}
+.page{position:relative;height:calc(100% - 44px);padding:26px 32px}.on::after{content:"";position:absolute;inset:0;border:4px solid #ee6d3b;pointer-events:none}
+.tag{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#ee6d3b;color:#1a1a1a;font:600 13px -apple-system}
+h1{font-size:27px;margin:0 0 2px}h2{font-size:17px;margin:20px 0 8px}p{margin:0 0 14px;color:#5b626c}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card{border:1px solid #dfe3e8;border-radius:10px;overflow:hidden}.card div{height:74px}.card section{padding:9px 12px 11px;font-size:13.5px}.card strong{font-size:15px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}label{font-size:13px;color:#5b626c}label span{display:block;height:35px;border:1px solid #cbd1d8;border-radius:7px;padding:6px 10px;color:#20242a;font-size:15px;background:#fff}
+button{font:600 15px -apple-system;background:#2f5d50;color:#fff;border:0;border-radius:8px;padding:9px 18px;margin-top:14px}
+table{border-collapse:collapse;width:100%}td{padding:9px 0;border-bottom:1px solid #e3e6ea}
+</style><body><script>
+const at = location.hash.slice(1) || "1", dir = new URLSearchParams(location.search).get("dir");
+const cabins = [["Lake Cabin", "€96", "Free from 20 March", "Dogs welcome", "#8fb3c9,#4d7f9c"], ["Pine Cabin", "€84", "Free 12 to 18 March", "Dogs welcome", "#9dbb9a,#4f7d5d"], ["Hill Cabin", "€79", "Free 10 to 16 March", "No dogs", "#d5bd94,#a07f4f"]];
+const cards = `<div class=cards>${cabins.map(([n, p, f, d, c]) => `<div class=card><div style="background:linear-gradient(160deg,${c})"></div><section><strong>${n}</strong><br>${p} a night<br>${f}<br>${d}</section></div>`).join("")}</div>`;
+const page = (v, on) => `<h1>Larch Lake Cabins</h1><p>Three small cabins by the water. A demo page.</p>${cards}<h2>Ask for a booking</h2>
+<form>${["Cabin", "Arrival", "People", "Dogs"].map((l, i) => `<label>${l}<span>${v[i] ?? ""}</span></label>`).join("")}</form><button>Request booking</button>${on ? '<div class=tag>Claude is working here</div>' : ""}`;
+const win = (x, y, w, h, url, body, on, icon) => `<div class=win style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class=bar><i></i><i></i><i></i><b>${url}</b>${icon ? '<img src="../logo.svg">' : ""}</div><div class="page ${on ? "on" : ""}">${body}</div></div>`;
+const side = (n, x) => `<div class=win style="left:${x}px;top:26px;width:380px;height:748px"><img width=380 height=748 src="${dir}/${n}.png"></div>`;
+const place = (name, about, colours, price, dogs, kitchen, way) => `<div style="height:190px;margin:-26px -32px 22px;background:linear-gradient(160deg,${colours})"></div><h1>${name}</h1><p>${about}</p><table>${[["Price a night", price], ["Dogs", dogs], ["Kitchen", kitchen], ["To the station", way]].map(([a, b]) => `<tr><td>${a}<td>${b}`).join("")}</table><button>See free dates</button>`;
+if (at === "windows") document.body.innerHTML = win(24, 26, 376, 748, "larchlake.example", place("Larch Lake Cabins", "Three small cabins by the water.", "#9dbb9a,#4f7d5d", "€84", "Welcome", "Your own", "1.2 km"), true)
+  + win(410, 26, 376, 748, "stoneferry.example", place("Stone Ferry Inn", "Rooms above the old harbour.", "#8fb3c9,#4d7f9c", "€91", "On request", "Shared", "300 m"), true) + side(4, 796);
+else if (at === "social") { document.body.style.cssText = "height:600px;background:linear-gradient(135deg,#3b3c41,#1d1e21);color:#f5f2ec";
+  document.body.innerHTML = `<img src="../logo.svg" width=150 style="position:absolute;left:70px;top:88px"><div style="position:absolute;left:70px;top:262px;width:640px"><h1 style="font-size:76px;letter-spacing:-2px;line-height:1.1">Cablespan</h1><p style="font-size:31px;line-height:1.3;color:#d6d3cc;margin-top:12px">Claude in the browser you already use, signed in and under your control.</p><p style="font-size:18px;color:#a3a4aa;margin-top:26px">Free and open source, for macOS. Independent project.</p></div>
+  <div class=win style="left:760px;top:52px;width:380px;height:748px"><img width=380 height=748 src="${dir}/2.png"></div>`; }
+else { const n = +at, on = n > 1; document.body.innerHTML = win(24, 26, 760, 748, "larchlake.example/cabins", page(n === 3 ? ["Pine Cabin", "14 March", "2", "1"] : [], on), on, true) + side(at, 796); }
+</script>

@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Website and social pictures</title>
+<!-- Drawn by render.swift. #name picks the picture, ?dir= holds the sidebar pictures the app draws itself. Pages and answers are made up. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;overflow:hidden;position:relative;color:#12323e;background:#d9e2e5;font:500 34px/1.4 "Avenir Next"}
+h1{font:700 100px/1.04 "DIN Alternate";margin:0;position:absolute;text-wrap:balance}
+.at{position:absolute}
+.crop{position:absolute;overflow:hidden}.crop img{position:absolute;max-width:none}
+.corner{border-radius:20px 0 0 0}.card{border-radius:36px;box-shadow:0 0 0 2px #0002,0 24px 60px #12323e55}
+.sign{position:absolute;display:flex;align-items:center;gap:18px;font-size:30px}.sign img{width:60px;border-radius:13px}
+.site{position:absolute;background:#fff;color:#20242a;font-family:-apple-system}
+.dark{background:#12323e;color:#e8eff1}
+table{border-collapse:collapse;position:absolute}td,th{text-align:left;font-weight:500;padding:0}
+</style><body><script>
+const name = location.hash.slice(1), dir = new URLSearchParams(location.search).get("dir"), shots = "../../assets/screenshots/";
+// Cuts x, y, w, h (in the picture's own pixels) out of a picture and draws it at left, top with the given scale
+const cut = (src, [x, y, w, h], scale, left, top, full, more = "") => `<div class="crop ${more}" style="left:${left}px;top:${top}px;width:${w * scale}px;height:${h * scale}px"><img src="${src}" style="left:${-x * scale}px;top:${-y * scale}px;width:${full * scale}px"></div>`;
+const side = n => `${dir}/${n}.png`, card = (scale, l, t) => cut(side(2), [25, 1003, 711, 259], scale, l, t, 760, "card");
+const sign = (style, text = "Cablespan, a free Mac app. Unofficial.") => `<div class=sign style="${style}"><img src="../logo.svg">${text}</div>`;
+const pictures = {
+  // The question itself, over the page it is about
+  "post-1-it-asks-first": () => `<h1 style="left:72px;top:76px;width:940px;font-size:124px">It asks before it acts</h1>
+    ${cut(shots + "02-approve.png", [48, 52, 1520, 988], .82, 72, 420, 2400, "corner")}${card(1.32, 72, 838)}${sign("left:72px;bottom:44px")}`,
+  // Safari's own toolbar, far too large, with the bridge at its end
+  "post-2-your-own-safari": () => `<div class=site style="left:-60px;top:-40px;width:1060px;height:800px;border-radius:0 0 40px 0">
+      <div style="height:190px;background:#eceef0;padding:76px 40px 0 132px;display:flex;gap:28px;align-items:center;border-bottom:2px solid #d3d7db"><div style="flex:1;background:#fff;border:2px solid #d3d7db;border-radius:22px;padding:14px 30px;font-size:36px;color:#4f5660">larchlake.example/account</div><img src="../logo.svg" width=78></div>
+      <div style="padding:54px 60px 0 132px"><div style="font-weight:700;font-size:58px">Your bookings</div><div style="font-size:32px;color:#5b626c;margin-top:4px">You're signed in.</div>
+      ${[["Pine Cabin", "14 March, 2 people, 1 dog"], ["Lake Cabin", "2 May, 4 people"]].map(([a, b]) => `<div style="border-top:2px solid #dfe3e8;margin-top:34px;padding-top:28px"><b style="font-size:42px">${a}</b><br><span style="font-size:34px;color:#4f5660">${b}</span></div>`).join("")}</div></div>
+    <h1 style="left:72px;top:836px;width:960px;font-size:112px">Claude, in the Safari you're signed in to</h1>${sign("left:72px;bottom:56px", "No second browser. Cablespan is free and unofficial.")}`,
+  // Two windows on top, what Claude makes of them underneath
+  "post-3-side-by-side": () => `${cut(shots + "03-windows.png", [48, 52, 1524, 1000], 1080 / 1524, 0, 0, 2400)}
+    <div class=at style="left:0;top:700px;width:1080px;height:650px;background:#d9e2e5"></div><h1 style="left:72px;top:740px;width:940px;font-size:88px">Two pages, one question</h1>
+    ${cut(side(4), [10, 348, 740, 318], 1.13, 72, 856, 760, "card")}${sign("left:72px;bottom:44px", "Cablespan puts them side by side. Unofficial.")}`,
+  // What is on the page against what Claude gets
+  "post-4-what-it-never-reads": () => { document.body.className = "dark"; const row = (a, b, c) => `<tr style="border-top:2px solid #3f6271"><th style="padding:32px 0;font-size:34px;color:#a9c0c8;width:262px">${a}<td style="font-size:38px;width:420px">${b}<td style="font-size:38px">${c}`;
+    return `<h1 style="left:72px;top:76px;width:940px;font-size:118px">Fields Claude never reads</h1>
+    <table style="left:72px;top:430px;width:936px"><tr style="font:700 34px 'DIN Alternate'"><td><td style="padding-bottom:22px">On the page<td style="padding-bottom:22px">Claude gets${row("Email", "sam@mail.example", "the same")}${row("Password", "••••••••••", "nothing")}${row("One-time code", "481 902", "nothing")}${row("Card number", "0000 0000 0000", "nothing")}</table>
+    <p class=at style="left:72px;top:1010px;width:900px;margin:0;color:#a9c0c8">Cablespan recognises these fields by their type and name, so an unusually built one could be missed.</p>${sign("left:72px;bottom:64px")}`; },
+  // A question, the page and the answer. The top 250 and bottom 340 px stay free for Instagram's own buttons.
+  "story-ask-the-page": () => { document.body.className = "dark"; return `<h1 style="left:72px;top:264px;width:940px;font-size:96px">Which cabin is free on 14 March and takes dogs?</h1>
+    ${cut(shots + "01-chat.png", [48, 140, 1520, 570], 1.0, 72, 660, 2400)}${cut(side(2), [10, 392, 740, 116], 1.265, 72, 1272, 760, "card")}
+    ${sign("left:72px;top:1470px", "Cablespan: ask Claude in your own Safari. Unofficial.")}`; },
+  "og": () => `<h1 style="left:64px;top:58px;width:1080px;font-size:80px">Let Claude use your Safari, one yes at a time</h1>${card(1.1, 64, 286)}
+    <div class=at style="left:890px;top:300px;width:260px;font-size:27px;line-height:1.4"><img src="../logo.svg" width=76 style="display:block;margin-bottom:16px;border-radius:16px">Cablespan<br>Free, open source and unofficial</div>`,
+};
+const plain = dark => { document.body.style.background = dark ? "#1c4351" : "#c3d0d5"; };
+for (const dark of [false, true]) {
+  const flat = (x, y, w, h, l, t, s, src = "03-windows.png") => cut(shots + src, [x, y, w, h], s, l, t, 2400, "round");
+  pictures["windows" + (dark ? "-dark" : "")] = () => { plain(dark); return flat(48, 52, 752, 1496, 36, 36, 2 / 3) + flat(820, 52, 752, 1496, 36 + 762 * 2 / 3 + 4, 36, 2 / 3) + flat(1592, 52, 760, 1496, 1600 - 36 - 760 * 2 / 3, 36, 2 / 3) + "<style>.round{border-radius:16px}</style>"; };
+  pictures["windows-phone" + (dark ? "-dark" : "")] = () => { plain(dark); return flat(48, 52, 752, 1010, 28, 28, .616) + flat(820, 52, 752, 1010, 509, 28, .616) + cut(side(4), [0, 338, 760, 340], 1.2422, 28, 674, 760, "round") + "<style>.round{border-radius:16px}</style>"; };
+}
+document.body.innerHTML = pictures[name]();
+</script>

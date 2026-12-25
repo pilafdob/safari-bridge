@@ -53,4 +53,17 @@ struct WireTests {
     #expect(throws: WireError.closed) { try c.read() }
     withExtendedLifetime(server) {}
   }
+
+  /// Only the sidebar's helper counts: a program this one started, also through another one, as Claude Code does.
+  @Test(arguments: [("/usr/bin/nc -U \"$0\"; :", true), ("(sleep 0.3; exec /usr/bin/nc -U \"$0\") & exit", false)])
+  func onlyProgramsWeStartedAreTheSidebar(script: String, ours: Bool) throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent("sb-\(UUID().uuidString.prefix(8)).sock").path
+    defer { unlink(path) }
+    let listener = Connection(socket(AF_UNIX, SOCK_STREAM, 0)); listener.timeout(5)
+    try #require(try Connection.address(path) { bind(listener.fd, $0, $1) } == 0 && listen(listener.fd, 1) == 0)
+    let p = Process(), input = Pipe(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", script, path]; p.standardInput = input
+    try p.run(); let fd = accept(listener.fd, nil, nil); try #require(fd >= 0); let c = Connection(fd)
+    #expect(Trust.isStartedByUs(c.fd) == ours)
+    c.end(); input.fileHandleForWriting.closeFile(); p.waitUntilExit()
+  }
 }

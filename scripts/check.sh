@@ -15,9 +15,11 @@ out=$(mktemp -d); trap 'rm -rf $out' EXIT; pids=(); bad=0
 for i in {0..5}; do build/harness "$PWD" $i/6 > $out/$i & pids+=($!); done
 swift test > $out/swift 2>&1 & pids+=($!)
 Tests/sidebar/run.sh > $out/sidebar 2>&1 & pids+=($!)
-if security find-identity -v -p codesigning | grep -q "Apple Development"; then Tests/connection.sh > $out/connection & pids+=($!)
-else echo "SKIPPED connection checks: no Apple Development certificate"; fi
+if security find-identity -v -p codesigning | grep -q "Apple Development"; then Tests/connection.sh > $out/connection & pids+=($!); signed=1
+else echo "SKIPPED connection and update checks: no Apple Development certificate"; fi
 for p in $pids; do wait $p || bad=1; done
-cat $out/<0-5> $out/sidebar $out/connection(N); grep -v " started\.$" $out/swift | tail -n ${${bad/0/2}/1/40}
+# After the rest: it builds the app, and the test browsers miss their timing on a busy Mac.
+if [[ -n ${signed:-} ]]; then Tests/update.sh > $out/update 2>&1 || bad=1; fi
+cat $out/<0-5> $out/sidebar $out/connection(N) $out/update(N); grep -v " started\.$" $out/swift | tail -n ${${bad/0/2}/1/40}
 (( bad )) && { echo "CHECK FAILED"; exit 1; }
 echo "CHECK PASSED"

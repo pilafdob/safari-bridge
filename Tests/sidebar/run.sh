@@ -5,7 +5,7 @@
 #   demo       opens the sidebar beside the front Safari window, on the test site with a stand-in bridge unless you name another
 set -euo pipefail
 here=${0:a:h}; cd "$here/../.."; mkdir -p build
-bin=build/sidebar-test; src=(Sources/Sidebar/*.swift Tests/sidebar/*.swift)
+bin=build/sidebar-test; src=(Sources/BridgeCore/Version.swift Sources/Sidebar/*.swift Tests/sidebar/*.swift)
 if [[ ! -x $bin || -n $(find $src -newer $bin) ]]; then
   swiftc -swift-version 6 -warnings-as-errors -Onone -target arm64-apple-macos27.3 $src -o $bin
   codesign -f -s - -i org.safaribridge.test.sidebar $bin 2>/dev/null
@@ -17,11 +17,11 @@ if [[ ${1:-} == demo ]]; then
   exit
 fi
 if [[ ${1:-} == real ]]; then
-  site; mkdir -p build/sidebar-pictures; $bin real "$PWD/build/Safari Bridge.app/Contents/Helpers/safari-bridge" $url build/sidebar-pictures; exit
+  site; mkdir -p build/sidebar-pictures; $bin real "/Applications/Cablespan.app/Contents/Helpers/safari-bridge" $url build/sidebar-pictures; exit
 fi
 bad=0
 TEST_SECRET=1 ANTHROPIC_API_KEY=test $bin checks $here > $tmp/checks & pids+=($!)
-mkdir -p build/sidebar-pictures; $bin pictures build/sidebar-pictures Extension/icon.png > $tmp/pictures & pids+=($!)
+mkdir -p build/sidebar-pictures; $bin pictures build/sidebar-pictures Extension/logo.png > $tmp/pictures & pids+=($!)
 if [[ ${1:-} == live ]]; then site; $bin live $here $url > $tmp/live & pids+=($!); fi
 for p in $pids; do wait $p || bad=1; done
 cat $tmp/{checks,pictures}; [[ -f $tmp/live ]] && cat $tmp/live

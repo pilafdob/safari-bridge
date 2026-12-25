@@ -3,7 +3,7 @@
 Opens the app if it isn't running, and leaves an app that was already running alone."""
 import base64, json, os, queue, subprocess, sys, threading, time
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = os.path.join(root, "build/Safari Bridge.app"); HELPER = APP + "/Contents/Helpers/safari-bridge"; MAIN = APP + "/Contents/MacOS/SafariBridge"
+APP = "/Applications/Cablespan.app"; HELPER = APP + "/Contents/Helpers/safari-bridge"; MAIN = APP + "/Contents/MacOS/SafariBridge"
 bad = []
 def check(name, ok, detail=""):
     print(f"  {'ok' if ok else 'FAILED'} {name}" + ("" if ok else f" -> {str(detail)[:300]}"), flush=True)
@@ -34,7 +34,7 @@ def main():
     h.raw('{"jsonrpc":"2.0","method":"notifications/initialized"}')
     tools = h.ask("tools/list")["result"]["tools"]
     check("lists the tools", [t["name"] for t in tools] == ["tabs_context", "tabs_create", "tabs_close", "navigate", "get_page_text", "read_page", "find", "form_input", "computer",
-          "javascript_tool", "file_upload", "read_console_messages", "read_network_requests", "resize_window"], tools)
+          "javascript_tool", "file_upload", "read_console_messages", "read_network_requests", "safari_windows", "resize_window"], tools)
     check("ping", h.ask("ping")["result"] == {})
     check("unknown method", h.ask("nope")["error"]["code"] == -32601)
     check("unknown tool", h.ask("tools/call", {"name": "nope"})["error"]["code"] == -32602)

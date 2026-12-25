@@ -1,9 +1,9 @@
 # Sidebar
 
-A Claude chat docked beside Safari, modelled on the Claude in Chrome side panel. It's in `Sources/Sidebar/`, is built into Safari Bridge.app, and opens with the toolbar button. [How it's connected](#how-its-connected) is below.
+A Claude chat docked beside Safari, modelled on the Claude in Chrome side panel. It's in `Sources/Sidebar/`, is built into Cablespan.app, and opens with the toolbar button. [How it's connected](#how-its-connected) is below.
 
 ```
-sidebar (window of Safari Bridge.app) ── stdio ── claude (the user's own) ── stdio ── safari-bridge ── socket ── app ── Safari
+sidebar (window of Cablespan.app) ── stdio ── claude (the user's own) ── stdio ── safari-bridge ── socket ── app ── Safari
 ```
 
 The sidebar never calls a Safari tool itself. Claude Code calls the normal helper, so the policy, approvals, Stop, tab list and activity log apply as they do to any other Claude client. The sidebar can only refuse more.
@@ -20,7 +20,7 @@ Confirmed by the user on 2026-12-25: no sign-in of our own, the installed Claude
 - Every tool call is put to the sidebar first (`--permission-prompt-tool stdio`).
 - `--bare` can't be used: it ignores a subscription sign-in and needs an API key.
 
-**Open before a public release.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance) (read 2026-12-25) points both ways. A user may sign in to the unmodified Claude Code with their own plan. But developers of products "should use API key authentication" and may not route requests through users' plans on their behalf. It names their sales team for questions. A personal build is the user running their own Claude Code. Ask Anthropic before publishing the sidebar.
+**Decided for the public version.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance) (read 2026-12-25) points both ways. A user may sign in to the unmodified Claude Code with their own plan. But developers of products "should use API key authentication" and may not route requests through users' plans on their behalf. It names their sales team for questions. A personal build is the user running their own Claude Code. Anthropic can't be asked, so the README and website recommend an API account (`claude auth login --console`) and nothing advertises the sidebar for paid plans.
 
 ### Where it lives: a window of the app
 
@@ -64,7 +64,7 @@ Links in answers show their real address before opening. Pictures in answers are
 | Usage data, error reports | On | Off, by environment variables |
 | `~/.claude.json` | An entry per folder | One entry, for our empty work folder. No chat content |
 
-This covers the sidebar only. Claude Code or Claude Desktop used directly keep their own transcripts, including page text read through Safari Bridge. The user can turn that off for a session with `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`.
+This covers the sidebar only. Claude Code or Claude Desktop used directly keep their own transcripts, including page text read through Cablespan. The user can turn that off for a session with `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`.
 
 ## Testing
 
@@ -73,7 +73,7 @@ This covers the sidebar only. Claude Code or Claude Desktop used directly keep t
 | `Tests/sidebar/run.sh` | Stand-ins for Claude Code, docking to a window of its own, keys sent to its own panel, and pictures of each state in `build/sidebar-pictures/` | about 12 s |
 | `Tests/sidebar/run.sh live` | Also the user's real Claude Code with a stand-in bridge. Uses a little of their plan (Haiku) | about 15 s |
 | `Tests/sidebar/run.sh real` | The whole chain in real Safari with the built app and helper, on the test site | under a minute |
-| `Tests/sidebar/run.sh demo ["build/Safari Bridge.app/Contents/Helpers/safari-bridge"]` | Opens the sidebar to try by hand. Without the helper it uses the stand-in | |
+| `Tests/sidebar/run.sh demo ["/Applications/Cablespan.app/Contents/Helpers/safari-bridge"]` | Opens the sidebar to try by hand. Without the helper it uses the stand-in | |
 
 `scripts/check.sh` runs the first one. `scripts/check-the-checks.sh` removes three of the sidebar's protections and expects these tests to notice.
 
@@ -81,12 +81,14 @@ On 2026-12-25 `real` passed with the sidebar built into the app, but its docking
 
 **Confirmed by the user's screenshot (2026-12-25, Safari 27.4):** a click on the real toolbar button opens the sidebar, docked beside the Safari window at the same height.
 
+**Confirmed by the user (2026-12-25):** Claude in the sidebar finds the Google Doc they have open.
+
 **Not verified** on screen:
 
 - the gear opening settings
 - staying in front of Safari when switching apps
 - a real Safari window narrowing to make room, and getting its width back
-- the share row with a real tab of the user's
+- the sidebar taking an empty tab the user opened
 - full-screen Safari, several displays, VoiceOver
 
 ## How it's connected
@@ -98,17 +100,28 @@ Decided by the user on 2026-12-25: the toolbar button opens the sidebar, as in C
 | Toolbar button | Sidebar | The extension sends the app a `sidebar` message. `BridgeService` passes it on only from Claude's profile, and `AppDelegate.toggleSidebar` creates the sidebar on the first click, then opens, moves or closes it. In any other profile, or when the app isn't running, the button opens settings |
 | Gear | Settings page | The app sends the extension `settings`. The tab in front becomes the one settings can share |
 | Sidebar, when there's no room | Safari's window | The app sends `room` with the window's position and its new width, and the extension resizes the window that is there. Closing the sidebar gives the width back, unless the user resized the window meanwhile |
-| Tab in front | Share row | While the sidebar is open, the extension tells the app that another tab came to the front, and the app asks which site it is (`front`) |
-| "Share this tab" | Claude's tabs | `BridgeService.share`. The extension refuses if another tab or site is in front by then |
+| Claude in the sidebar | The user's open tabs | See [Open tabs](#open-tabs). `Caller.isSidebar` marks its calls, `tabs` lists, `take` gives access to one tab, `drop` ends it |
 | Stop in settings | Sidebar | `service.changed` stops the chat, and `isStopped` refuses every call until the user resumes |
 | Quitting the app | Claude Code | `applicationWillTerminate` ends it and removes its log |
 
-`settings`, `room`, `front` and `shareFront` come from the user's use of the sidebar. They aren't tools, so Claude can't call them.
+`settings` and `room` come from the user's use of the sidebar. They aren't tools, so Claude can't call them.
 
-**The share row shows the app the site of the tab in front**, never its title or full address. It stays in memory for that row only: Claude isn't told, and it isn't logged. Blocked sites and private windows aren't shown.
+## Open tabs
+
+Decided by the user on 2026-12-25: Claude in the sidebar sees the tabs that are open, without sharing each one, and uses empty tabs instead of opening a window. This changes security invariant 3 in `AGENTS.md` ("other tabs are invisible until the user shares one") **for the sidebar only**. Claude Code and other apps still see only shared tabs and their own.
+
+- **Listed:** title, address without what follows `?` or `#`, and which tab is in front. Only in the chosen profile. Private windows and blocked sites are left out, and a site set to "ask" shows its name only. Listing runs nothing in the pages.
+- **Used:** a tab becomes one of Claude's allowed tabs the first time Claude uses it, and only if it's still on the site it was listed with. No extra question is asked for reading. Clicking, typing and opening addresses still ask, unless the user chose "Act without asking".
+- **Ends:** when the sidebar closes.
+- **Who counts as the sidebar:** a helper that the app itself started, through Claude Code. The app asks macOS who started the caller (`Trust.isStartedByUs`), so another program can't claim it.
+- **New tabs:** `tabs_create` uses an empty tab if one is open, the front one first. Otherwise it opens a tab in the window the user is using. Safari reports its start page as `favorites://`, and the tab keeps its ID when it goes to a website (Safari 27.4). A tab without any address may be a page Safari hides, so it's never treated as empty.
+
+**The risk:** a hostile page could try to talk Claude into reading another open tab. The prompt tells Claude to read only what the request is about, and sending anything out needs an address, click or typing, which asks first by default. With "Act without asking" that last protection is gone. Blocking a site hides it from Claude completely.
 
 There's no keyboard shortcut. One would go in `commands` in `manifest.json`, with a key Safari doesn't use.
 
 The app's own site question still appears in its floating window, also for calls from the sidebar. Showing it inside the sidebar would need the app to know which client a call came from.
 
-The Claude logo comes from `Extension/icon.png` and is drawn in clay. Like the close match to Claude's design, it's fine for a personal build and must be settled before a public release: Anthropic's docs ask that products not look like its own.
+The look depends on the version (`Theme.isPersonal`). The public one has the bridge logo, a grey accent and the system font. The personal one keeps the Claude logo, clay and serif answers. See [releases.md](releases.md).
+
+**Full screen.** The extension tells the app that Safari is in full screen, because resizing such a window would end full screen. The sidebar then floats over the page at the right and can be dragged by its background. It docks again when full screen ends.

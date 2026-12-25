@@ -17,7 +17,7 @@ break_it "closing the sidebar leaves tabs open in the extension" "open tabs in t
 break_it "expired commands still run" "late" Extension/background.js ' || Date.now() > m.expires' ''
 break_it "repeated commands run twice" "late" Extension/background.js 'handled.has(m.id) || ' ''
 break_it "settings page may share any tab" "settings page" Extension/background.js 'async function fromSettings({ type, url, rule, on }) {' 'async function fromSettings({ type, url, rule, on, tabId }) { if (tabId) clicked = tabId;'
-break_it "Claude's tabs start on an extension page" "read a page" Extension/background.js 'browser.windows.create({ url: "about:blank" })' 'browser.windows.create({ url: settingsPage })'
+break_it "Claude's tabs start on an extension page" "read a page" Extension/background.js 'const w = await browser.windows.create({ url: "about:blank" });' 'const w = await browser.windows.create({ url: settingsPage });'
 break_it "page code runs in the page's own world" "hostile" Extension/background.js '{ target, func: callPage' '{ target, world: "MAIN", func: callPage'
 break_it "the browser's hidden field parts are read" "secret" Extension/page.js 'hosts.has(el.localName) || el.localName.includes("-") ?' 'true ?'
 break_it "secret fields can be typed into" "secret" Extension/page.js 'if (key.length === 1 || ["Backspace", "Delete"].includes(key)) refuseSecret(el);' ''
@@ -49,9 +49,13 @@ break_swift "other clients may take the user's tabs" "open tabs in the sidebar" 
 break_swift "the sidebar lists blocked sites" "open tabs in the sidebar" $B 'case .deny: continue' 'case .deny: lines.append("\(id): \(site)")'
 break_swift "address isn't checked again after a redirect" "blocked" $B 'do { try await authorize(url, "navigate", "open this site", approved: approved) }' 'do { }'
 break_swift "stop doesn't close an open question" "questions" $B 'question?.cancel()' ''
-break_swift "listing tabs shows sites that need asking" "ask" $B 'on \(site), where the user is asked first' '\(title) \(url.absoluteString) asked first'
+break_swift "listing tabs shows sites that need asking" "ask" $B 'on \(site), where the user is asked first\(shared)' '\(title) \(url.absoluteString) asked first'
+break_swift "the sidebar shows more of sites that need asking" "open tabs in the sidebar" $B 'on \(site), where the user is asked first\(note)' '\(url.absoluteString) asked first'
 break_swift "old profile keeps its tabs" "switching" $B '    run = new
     tabs = [:]' '    run = new'
+W=Sources/BridgeCore/WindowTools.swift
+break_swift "other clients see the user's windows" "windows" $W 'guard Caller.isSidebar || (!ids.isEmpty' 'guard true || (!ids.isEmpty'
+break_swift "Claude may close the user's window" "windows" $W 'guard !w.tabs.isEmpty, w.tabs.allSatisfy({ tabs[$0]?.shared == false }) else' 'guard true else'
 for p in $pids; do wait $p; done; pids=()
 break_swift "blocked embedded pages are used" "embedded" Sources/BridgeCore/PageTools.swift 'default: leftOut += 1' 'default: leftOut += 1; allowed["\(n)"] = origin'
 break_swift "a click may lead to a blocked site" "links" Sources/BridgeCore/PageTools.swift 'try await stayOnlyIfAllowed(id, url, approved: approved)' ''
@@ -68,6 +72,18 @@ for p in $pids; do wait $p; done; pids=()
 break_swift "any signature with the right name is accepted" connection Sources/BridgeCore/Trust.swift 'anchor apple generic and certificate leaf[subject.OU] = \"\(team)\" and ' ''
 break_swift "any program from the team is accepted" connection Sources/BridgeCore/Trust.swift ' and identifier \"\(base).\(role.rawValue)\"' ''
 break_swift "helper doesn't check the app" connection Sources/BridgeCore/Wire.swift 'trust.role(of: c.fd) == .app else' 'true else'
+# The updater is tested with real signed apps. The build is shared, and only the test program is made anew.
+[[ -d build/public.noindex ]] || scripts/build.sh public > /dev/null
+break_update() { # name, exact text, replacement
+  local d=$tmp/$n; n=$((n+1)); mkdir -p $d/build; ditto build/public.noindex $d/build/public.noindex; cp -R Extension Tests Sources scripts $d/
+  python3 -I -c 'import sys
+p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not found once"; open(p,"w").write(s.replace(a,b))' "$d/Sources/BridgeCore/Updater.swift" "$2" "$3" || { echo "BROKEN TEST: $1"; touch $d/missed; return; }
+  find $d/Sources $d/Extension $d/scripts -exec touch -t 202601010000 {} +
+  ( cd $d; if Tests/update.sh > log 2>&1; then echo "MISSED: $1"; touch missed; elif grep -q "FAILED" log; then echo "caught: $1"; else echo "BROKEN TEST: $1"; touch missed; fi ) & pids+=($!)
+}
+break_update "an update may be signed by anyone" 'SecStaticCodeCheckValidity(code, flags, wanted) == errSecSuccess' 'SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess'
+break_update "an update may be an older version" 'if Version.isNewer(r.version, than: version) {' 'if true {'
+break_update "an update may be another version than it says" 'info?["CFBundleShortVersionString"] as? String == version' 'info != nil'
 for p in $pids; do wait $p; done; pids=()
 # The sidebar has its own test program.
 break_sidebar() { # name, file, exact text, replacement

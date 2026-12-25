@@ -1,23 +1,23 @@
 # How it fits together
 
 ```
-Claude ── stdio ── safari-bridge ── socket ── Safari Bridge.app ── Safari ── extension
+Claude ── stdio ── safari-bridge ── socket ── Cablespan.app ── Safari ── extension
                    (helper)                   (decides everything)            (button, settings page)
 ```
 
-One app holds everything: `Safari Bridge.app` contains the extension (`Contents/PlugIns`) and the helper (`Contents/Helpers`). There is no menu bar icon.
+One app holds everything: `Cablespan.app` contains the extension (`Contents/PlugIns`) and the helper (`Contents/Helpers`). There is no menu bar icon.
 
 | Where | What the user does there |
 |---|---|
 | Toolbar button in Safari | opens or closes the chat sidebar. Until Claude uses this profile, it opens settings |
-| Sidebar | chat with Claude, approve or stop its actions. The gear opens settings. See [sidebar.md](sidebar.md) |
+| Sidebar | chat with Claude, who sees the open tabs there, approve or stop its actions. The gear opens settings. See [sidebar.md](sidebar.md) |
 | Settings page in the extension | Stop, choose the profile, share the tab they came from, site rules, ask on new sites, activity log |
 | App window | setup steps, quit. Only shown when the user opens the app |
 | Approval window | For code and uploads it shows the exact code or file paths. Deny, Allow Once, Always Allow. No answer in 2 minutes counts as Deny |
 
 The app has to keep running in the background. Safari ends the extension's native part after each message, so it can't wait for Claude, show a Mac prompt or send a command to the extension's JavaScript. The helper opens the app when Claude needs it.
 
-Decided by the user on 2026-12-25: no menu bar icon, settings in the extension, and real macOS input ("computer use") as an option once Phases 1 and 2 work. The toolbar button shows the Claude logo and opens the chat sidebar, whose gear opens settings. Also, Claude's window has no start page.
+Decided by the user on 2026-12-25: no menu bar icon, settings in the extension, and real macOS input ("computer use") as an option once Phases 1 and 2 work. The toolbar button opens the chat sidebar, whose gear opens settings. Also, Claude's window has no start page.
 
 **The user picks which Safari profile Claude works in, and there is no tab group** (user's decision, 2026-12-25; it replaces the tab group in `AGENTS.md`). Any profile works, and Claude uses its logins. The orange border on the page shows where Claude is working.
 
@@ -25,7 +25,15 @@ Decided by the user on 2026-12-25: no menu bar icon, settings in the extension, 
 - Pressing Safari's own menu works only with System & App Protection Override, which reaches every Safari window. The user doesn't want it.
 - Sharing works only for tabs in the chosen profile.
 
-`Extension/icon.png` is the Claude logo, copied from the Claude app. It is Anthropic's trademark: fine for a personal build, but settle it with the user before any public release.
+The logo is our own bridge, drawn from `design/logo.svg`. The public and the personal version are described in [releases.md](releases.md).
+
+### Windows
+
+`safari_windows` (`WindowTools.swift`) lists, opens, arranges, sizes, minimises and closes windows, and moves tabs between them. Claude in Chrome has no such tool.
+
+- The sidebar may arrange the user's windows, because it already sees their tabs. Other clients only get windows that hold nothing but Claude's own tabs.
+- Claude only closes windows whose tabs it opened itself. Private windows are left out.
+- Tested in Safari 27.4: `tabs.move` between windows keeps the tab's ID. The code still copes with a new ID.
 
 ## One tool call
 

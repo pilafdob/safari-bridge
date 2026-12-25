@@ -6,7 +6,7 @@ import AppKit
   let suite = "org.safaribridge.test.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!, folder = temporary()
   defaults.set("haiku", forKey: "sidebarModel")
   let model = SidebarModel(find: { try ClaudeCode.find(bridge: [helper]) }, folder: folder, defaults: defaults)
-  model.logo = NSImage(contentsOfFile: "Extension/icon.png"); model.openSettings = {}
+  model.logo = NSImage(contentsOfFile: "Extension/logo.png"); model.openSettings = {}
   let panel = SidebarPanel(model)
   defer { panel.orderOut(nil); model.shutDown(); try? FileManager.default.removeItem(at: folder); defaults.removePersistentDomain(forName: suite) }
   func picture(_ name: String) async {

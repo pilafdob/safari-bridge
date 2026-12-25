@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "cablespan": { "command": "/Applications/Cablespan.app/Contents/Helpers/safari-bridge", "args": [] }
+  }
+}

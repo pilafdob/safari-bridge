@@ -88,9 +88,9 @@ const commands = {
   // Claude's tabs start empty, never on an extension page: Safari replaces a tab, ID included, when it goes from one
   // to a website.
   /// `reuse` is for the sidebar: an empty tab the user has open, or else a new tab in the window they're using.
-  async open({ reuse }) {
+  async open({ reuse, newWindow }) {
     let tab = reuse ? await besideTheUser() : undefined;
-    if (!tab) tab = claudeWindow == null ? undefined : await browser.tabs.create({ windowId: claudeWindow, url: "about:blank", active: true }).catch(() => undefined);
+    if (!tab) tab = claudeWindow == null || newWindow ? undefined : await browser.tabs.create({ windowId: claudeWindow, url: "about:blank", active: true }).catch(() => undefined);
     if (!tab) {
       const w = await browser.windows.create({ url: "about:blank" });
       claudeWindow = w.id;
@@ -193,7 +193,44 @@ const commands = {
     const w = (await browser.windows.getAll()).filter((w) => near(w.left, left) && near(w.width, width) && near(w.height, height));
     const found = w.find((x) => x.focused) ?? w[0];
     if (!found) throw new Error("That window has moved.");
+    if (found.state === "fullscreen") return;  // a new size would end full screen
     await browser.windows.update(found.id, { width: Math.round(newWidth) });
+  },
+  /// Where Safari's windows are and which tabs they hold. The app decides which of them Claude hears about.
+  async windows() {
+    const all = await browser.windows.getAll({ populate: true });
+    return { windows: all.filter((w) => !w.incognito && w.type === "normal").map((w) => ({
+      id: w.id, left: w.left, top: w.top, width: w.width, height: w.height, state: w.state, focused: w.focused, tabs: w.tabs.map((t) => t.id), active: w.tabs.find((t) => t.active)?.id,
+    })) };
+  },
+  async window({ do: what, tabIds = [], windowId, index, ...box }) {
+    if (tabIds.some((id) => !allowed.has(id))) throw new Error("Claude can't use this tab.");
+    if (windowId !== undefined && (await browser.windows.get(windowId)).incognito) throw new Error("Private windows can't be used.");
+    const [first] = tabIds;
+    switch (what) {
+      case "apart": return apart(tabIds);
+      case "alone": {
+        const { windowId } = await browser.tabs.get(first);
+        return (await browser.tabs.query({ windowId })).length === 1 ? { windowId } : apart([first]);
+      }
+      case "move": return { windowId, renamed: await moveTabs(tabIds, windowId, index) };
+      case "place":
+        if ((await browser.windows.get(windowId)).state !== "normal") { await browser.windows.update(windowId, { state: "normal" }); await sleep(700); }
+        await browser.windows.update(windowId, box); return;
+      case "minimize": await browser.windows.update(windowId, { state: "minimized" }); return;
+      case "restore": await browser.windows.update(windowId, { state: "normal" }); await browser.windows.update(windowId, { focused: true }); return;
+      case "close": {
+        // Asked again here, because the user may have opened a tab in it meanwhile.
+        const inside = await browser.tabs.query({ windowId });
+        if (inside.some((t) => !tabIds.includes(t.id))) throw new Error("There's another tab in that window now.");
+        await browser.windows.remove(windowId); return;
+      }
+      case "show_tab": { const t = await browser.tabs.update(first, { active: true }); await browser.windows.update((t ?? await browser.tabs.get(first)).windowId, { focused: true }); return; }
+      case "reload": await loading(first, () => browser.tabs.reload(first)); return;
+      case "duplicate": { const t = await browser.tabs.duplicate(first); if (t) allowed.add(t.id); return { tabId: t?.id }; }
+      case "reader": await browser.tabs.toggleReaderMode(first); return;
+      default: throw new Error("Unknown command.");
+    }
   },
   async resize({ tabId, width, height }) {
     const { windowId } = await browser.tabs.get(tabId);
@@ -238,6 +275,30 @@ async function besideTheUser() {
   const empty = [...near.filter((t) => t.active), ...near, ...all].find(isEmpty);
   if (empty) return browser.tabs.update(empty.id, { active: true });
   if (near.length) return browser.tabs.create({ windowId: front.windowId, index: front.index + 1, url: "about:blank", active: true });
+}
+/// Moves tabs to another window and checks that they arrived. Returns the tabs whose ID Safari changed: old -> new.
+async function moveTabs(ids, windowId, index) {
+  const renamed = {};
+  for (const [i, id] of ids.entries()) {
+    const before = new Set((await browser.tabs.query({ windowId })).map((t) => t.id)), tab = await browser.tabs.get(id);
+    allowed.add(id);
+    const moved = [await browser.tabs.move(id, { windowId, index: index < 0 ? -1 : index + i })].flat()[0];
+    const now = await browser.tabs.query({ windowId });
+    if (now.some((t) => t.id === id)) continue;
+    const arrived = now.find((t) => t.id === moved?.id && !before.has(t.id)) ?? now.find((t) => !before.has(t.id) && t.url === tab.url);
+    if (!arrived) throw new Error("Safari didn't move the tab.");
+    allowed.delete(id); allowed.add(arrived.id); renamed[id] = arrived.id;
+  }
+  return renamed;
+}
+/// Gives tabs a new window of their own.
+async function apart(ids) {
+  const w = await browser.windows.create({ url: "about:blank" }), empty = (await browser.tabs.query({ windowId: w.id })).map((t) => t.id);
+  try { return { windowId: w.id, renamed: await moveTabs(ids, w.id, -1) }; }
+  finally {
+    // Only the empty tab the window came with. If no tab arrived, that closes the window as well.
+    for (const id of empty) await browser.tabs.remove(id).catch(() => {});
+  }
 }
 // Tabs whose console Claude has asked for.
 const recorded = new Set();
@@ -348,7 +409,8 @@ async function openSettings(tab) {
 /// Opens or closes the sidebar. Until Claude uses this profile, and when the app isn't running, settings say what to do.
 browser.action.onClicked.addListener(async (tab) => {
   await ready;
-  const answer = await tell({ type: "sidebar" }).catch(() => ({}));
+  const fullScreen = (await browser.windows.get(tab.windowId).catch(() => undefined))?.state === "fullscreen";
+  const answer = await tell({ type: "sidebar", fullScreen }).catch(() => ({}));
   if (!answer.isClaudeProfile) await openSettings(tab);
 });
 
@@ -360,7 +422,7 @@ browser.runtime.onMessage.addListener((m, sender) => {
 async function fromSettings({ type, url, rule, on }) {
   await ready;
   const tab = clicked == null ? undefined : await browser.tabs.get(clicked).catch(() => undefined);
-  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts"].includes(type)) return {};
+  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts", "autoUpdate", "checkUpdate", "installUpdate"].includes(type)) return {};
   if (["share", "unshare"].includes(type)) {
     if (!tab) throw new Error("That tab is closed.");
     if (type === "share" && tab.incognito) throw new Error("Private tabs can't be shared.");

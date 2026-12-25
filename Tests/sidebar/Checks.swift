@@ -84,8 +84,9 @@ import SwiftUI
 
 /// Docks to a window of our own, so no other app is touched.
 @MainActor func panelChecks(_ here: String) async {
-  let icon = NSImage(contentsOfFile: here + "/../../Extension/icon.png")?.tiffRepresentation.flatMap(NSBitmapImageRep.init), middle = icon.flatMap { $0.colorAt(x: $0.pixelsWide / 2, y: $0.pixelsHigh / 2)?.usingColorSpace(.sRGB) }
-  check("the toolbar icon has its own colour, so Safari doesn't tint it blue", (middle?.redComponent ?? 0) > (middle?.blueComponent ?? 1) + 0.3, middle as Any)
+  let icon = NSImage(contentsOfFile: here + "/../../Extension/logo.png")?.tiffRepresentation.flatMap(NSBitmapImageRep.init)
+  let coloured = icon.map { i in stride(from: 0, to: i.pixelsWide, by: 4).contains { x in stride(from: 0, to: i.pixelsHigh, by: 4).contains { y in i.colorAt(x: x, y: y)?.usingColorSpace(.sRGB).map { $0.alphaComponent > 0.9 && $0.redComponent > $0.blueComponent + 0.3 } ?? false } } }
+  check("the toolbar icon has its own colour, so Safari doesn't tint it blue", coloured == true)
   let screen = CGRect(x: 0, y: 38, width: 1710, height: 1000)
   check("sits beside a browser with room", Dock.frame(beside: CGRect(x: 100, y: 100, width: 1000, height: 700), width: 380, in: screen) == CGRect(x: 1100, y: 100, width: 380, height: 700))
   check("covers the edge of a full-width browser", Dock.frame(beside: CGRect(x: 0, y: 38, width: 1710, height: 1000), width: 380, in: screen) == CGRect(x: 1330, y: 38, width: 380, height: 1000))
@@ -93,7 +94,8 @@ import SwiftUI
   check("leaves a browser with room alone", Dock.browser(CGRect(x: 0, y: 38, width: 1000, height: 900), leaving: 380, in: screen) == nil)
 
   guard let main = NSScreen.main?.visibleFrame else { return print("  SKIPPED docking: no screen") }
-  let w = NSWindow(contentRect: CGRect(x: main.minX + 60, y: main.minY + 60, width: 500, height: 420), styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false)
+  let w = NSWindow(contentRect: CGRect(x: main.minX + 60, y: main.minY + 60, width: 500, height: 420), styleMask: [.titled, .miniaturizable], backing: .buffered, defer: false); w.animationBehavior = .none  // or macOS reports a smaller frame while it opens
+ 
   w.isReleasedWhenClosed = false; w.title = "Docking test"; w.orderFront(nil)
   try? await Task.sleep(for: .milliseconds(300))
   guard let seen = BrowserWindows.one(w.windowNumber) else { return check("finds a window by number", false) }
@@ -106,20 +108,31 @@ import SwiftUI
   w.setFrameOrigin(CGPoint(x: main.minX + 160, y: main.minY + 120)); check("moves with the window", await until(3, beside), (panel.frame, w.frame))
   w.orderOut(nil); check("hides with the window", await until(3) { !panel.isVisible })
   w.orderFront(nil); check("comes back with it", await until(3, beside), (panel.frame, w.frame))
-  let other = NSWindow(contentRect: CGRect(x: main.minX + 30, y: main.minY + 30, width: 450, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+  let other = NSWindow(contentRect: CGRect(x: main.minX + 30, y: main.minY + 30, width: 450, height: 400), styleMask: [.titled], backing: .buffered, defer: false); other.animationBehavior = .none  // or macOS reports a smaller frame while it opens
+ 
   other.isReleasedWhenClosed = false; other.orderFront(nil); try? await Task.sleep(for: .milliseconds(300))
   var order = [w, other]; panel.windows = { order.compactMap { BrowserWindows.one($0.windowNumber) } }
   order.reverse(); panel.toggle(); check("the button in another window moves the sidebar there", panel.isVisible && abs(panel.frame.minX - other.frame.maxX) < 1, (panel.frame, other.frame))
   panel.toggle(); check("the button in the same window closes it", !panel.isVisible)
   panel.toggle(); check("and opens it again", panel.isVisible); other.close()
   // A window as wide as the screen gives way, and gets its width back.
-  let wide = NSWindow(contentRect: CGRect(x: main.minX, y: main.minY + 30, width: main.width, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
+  let wide = NSWindow(contentRect: CGRect(x: main.minX, y: main.minY + 30, width: main.width, height: 400), styleMask: [.titled], backing: .buffered, defer: false); wide.animationBehavior = .none  // or macOS reports a smaller frame while it opens
+ 
   wide.isReleasedWhenClosed = false; wide.orderFront(nil); try? await Task.sleep(for: .milliseconds(300)); order = [wide]
   panel.setWidth = { at, width in if abs(at.width - wide.frame.width) < 1 { wide.setFrame(CGRect(origin: wide.frame.origin, size: CGSize(width: width, height: wide.frame.height)), display: true) } }
   panel.toggle(); check("a wide window makes room", await until(2) { abs(wide.frame.width + panel.frame.width - main.width) < 1 && abs(panel.frame.minX - wide.frame.maxX) < 1 }, (wide.frame, panel.frame)); try? await Task.sleep(for: .milliseconds(300))
   panel.toggle(); check("and gets its width back when the sidebar closes", await until(2) { abs(wide.frame.width - main.width) < 1 }, wide.frame); try? await Task.sleep(for: .milliseconds(300))
   panel.toggle(); _ = await until(2) { wide.frame.width < main.width }; wide.setFrame(CGRect(x: main.minX, y: main.minY + 30, width: 700, height: 400), display: true); try? await Task.sleep(for: .milliseconds(300))
   panel.toggle(); check("but not if the user resized it meanwhile", wide.frame.width == 700, wide.frame); wide.close()
+  // Full screen: the sidebar floats, Safari's window isn't resized, and dragging sticks.
+  let mac = CGRect(x: 0, y: 0, width: 1710, height: 1112)
+  check("knows a full-screen window", Dock.fills(mac, mac, notch: 0) && Dock.fills(CGRect(x: 0, y: 38, width: 1710, height: 1074), mac, notch: 38) && !Dock.fills(CGRect(x: 0, y: 38, width: 1710, height: 1018), mac, notch: 38) && !Dock.fills(CGRect(x: 0, y: 25, width: 1710, height: 1087), mac, notch: 0))
+  var resized = false; panel.setWidth = { _, _ in resized = true }; order = [w]; panel.toggle(inFullScreen: true)
+  check("floats in full screen", panel.isVisible && panel.isFloating && panel.frame.maxX < w.frame.maxX && panel.collectionBehavior.contains([.canJoinAllSpaces, .fullScreenAuxiliary]), (panel.frame, w.frame))
+  check("without resizing the window", !resized); check("and can be dragged", panel.isMovableByWindowBackground)
+  panel.setFrameOrigin(CGPoint(x: main.minX + 90, y: main.minY + 90)); try? await Task.sleep(for: .milliseconds(700)); check("and stays where it's put", panel.frame.minX == main.minX + 90 && panel.isFloating, panel.frame)
+  w.setFrameOrigin(CGPoint(x: main.minX + 130, y: main.minY + 100)); check("and docks again when full screen ends", await until(3) { !panel.isFloating && beside() }, (panel.frame, w.frame))
+  panel.toggle()
   w.close(); panel.hide(); check("closes", !panel.isVisible)
   await keyChecks(here)
 }

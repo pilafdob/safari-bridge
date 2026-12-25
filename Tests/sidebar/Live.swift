@@ -37,15 +37,15 @@ import SwiftUI
 }
 
 /// Draws the sidebar in several states and sizes, off screen.
-@MainActor func pictures(_ folder: String, logo: String) async {
+@MainActor func pictures(_ folder: String, logo: String, readme: Bool = false) async {
   let find: @Sendable () throws -> ClaudeCode = { sleep(60); throw ClaudeCode.Problem.notInstalled }  // never gets this far
   func json(_ d: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: d) }
-  func draw(_ name: String, width: CGFloat = 380, dark: Bool = false, _ fill: (SidebarModel) -> Void) async {
+  func draw(_ name: String, width: CGFloat = 380, height: CGFloat = 720, dark: Bool = false, _ fill: (SidebarModel) -> Void) async {
     let m = SidebarModel(find: find, defaults: UserDefaults(suiteName: "org.safaribridge.test.pictures")!); m.openSettings = {}; m.buttonDelay = .zero; m.logo = NSImage(contentsOfFile: logo)
     m.handle(.models([ModelChoice(id: "default", name: "Default (recommended)", about: "")])); fill(m)
-    let w = NSWindow(contentRect: CGRect(x: -3000, y: 0, width: width, height: 720), styleMask: .borderless, backing: .buffered, defer: false)
+    let w = NSWindow(contentRect: CGRect(x: -3000, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false; w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-    let v = NSHostingView(rootView: SidebarView(model: m)); v.sizingOptions = []; w.contentView = v; v.frame.size = CGSize(width: width, height: 720)
+    let v = NSHostingView(rootView: SidebarView(model: m)); v.sizingOptions = []; w.contentView = v; v.frame.size = CGSize(width: width, height: height)
     try? await Task.sleep(for: .milliseconds(400)); v.layoutSubtreeIfNeeded()
     guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return check("draws \(name)", false) }
     v.cacheDisplay(in: v.bounds, to: rep)
@@ -59,6 +59,29 @@ import SwiftUI
     m.ask("Find the cheapest train to Graz on Friday and fill in the form.")
     m.handle(.textStarted); m.handle(.text("I'll look at the **timetable** first."))
     act(m, "1", "tabs_context", [:], done: ""); act(m, "2", "read_page", ["tabId": 5], done: "- button \"Continue to passengers\" [ref_0_4_12]")
+  }
+  if readme {
+    func cabins(_ m: SidebarModel) { m.ask("Which cabin is free on 14 March and takes dogs? Fill in the form for two people, but don't send it.") }
+    func answer(_ m: SidebarModel) {
+      cabins(m); act(m, "1", "tabs_context", [:], done: ""); act(m, "2", "read_page", ["tabId": 5], done: "Cabin,Arrival,People,Dogs".split(separator: ",").enumerated().map { "- textbox \"\($1)\" [ref_0_2_\($0)]" }.joined(separator: "\n"))
+      m.handle(.textStarted); m.handle(.text("Only **Pine Cabin** is free on 14 March and takes dogs. It costs €84 a night.\n\nI'll fill in the form now."))
+    }
+    let d: [String: Any] = ["ref": "ref_0_2_0", "value": "Pine Cabin", "tabId": 5]
+    await draw("1", height: 748) { m in cabins(m); m.handle(.thinking) }
+    await draw("2", height: 748) { m in answer(m); act(m, "3", "form_input", d); m.handle(.permission(request: "r", step: "3", tool: "mcp__safari__form_input", input: json(d))) }
+    await draw("3", height: 748) { m in
+      answer(m); for (i, v) in ["Pine Cabin", "14 March", "2", "1"].enumerated() { act(m, "f\(i)", "form_input", ["ref": "ref_0_2_\(i)", "value": v, "tabId": 5], done: "") }
+      m.handle(.textStarted); m.handle(.text("The form is ready:\n\n- **Pine Cabin**, 14 March\n- 2 people, 1 dog\n\nI haven't sent it. Check it, then click **Request booking** yourself."))
+      m.handle(.turnEnded(error: nil))
+    }
+    await draw("4", height: 748) { m in
+      m.ask("Put the two places I'm looking at side by side and compare them."); act(m, "1", "tabs_context", [:], done: "")
+      for i in 5...6 { act(m, "t\(i)", "get_page_text", ["tabId": i], done: "") }
+      act(m, "w", "safari_windows", ["action": "arrange", "tabIds": [5, 6]], done: "")
+      m.handle(.textStarted); m.handle(.text("They're side by side now.\n\n- **Larch Lake** is €7 cheaper, takes dogs and has its own kitchen.\n- **Stone Ferry Inn** is much closer to the station: 300 m instead of 1.2 km.\n\nWith a dog, I'd pick Larch Lake."))
+      m.handle(.turnEnded(error: nil))
+    }
+    return
   }
   for dark in [false, true] {
     let n = dark ? "-dark" : ""

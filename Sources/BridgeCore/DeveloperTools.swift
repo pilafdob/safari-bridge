@@ -144,7 +144,7 @@ enum Upload {
       let info = try? now.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
       guard now == file, info?.isRegularFile == true else { throw BridgeService.Failure("There is no such file: \(file.path)") }
       guard (info?.fileSize ?? .max) <= left else { throw BridgeService.Failure("The files are larger than 10 MB together.") }
-      guard let data = try? Data(contentsOf: file) else { throw BridgeService.Failure("Safari Bridge couldn't read \(file.path). The user can allow the folder in System Settings > Privacy & Security > Files & Folders.") }
+      guard let data = try? Data(contentsOf: file) else { throw BridgeService.Failure("\(Product.name) couldn't read \(file.path). The user can allow the folder in System Settings > Privacy & Security > Files & Folders.") }
       left -= data.count
       guard left >= 0 else { throw BridgeService.Failure("The files are larger than 10 MB together.") }
       return ["name": file.lastPathComponent, "type": UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream", "data": data.base64EncodedString()]

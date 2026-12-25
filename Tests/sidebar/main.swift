@@ -4,6 +4,7 @@ import SwiftUI
 // sidebar-test checks <Tests/sidebar>                 everything with a stand-in for Claude Code, no network
 // sidebar-test live <Tests/sidebar> <site address>    the user's real Claude Code with a stand-in bridge on the test site
 // sidebar-test real <helper> <site address> <folder>  the same in real Safari with the real helper, on screen
+// sidebar-test readme <folder> <logo>                 draws the four moments shown in the README
 // sidebar-test pictures <folder> <logo>               draws the sidebar to PNG files
 // sidebar-test demo <bridge program> [arguments]      opens the sidebar beside the front Safari window
 
@@ -35,10 +36,11 @@ Task { @MainActor in
   case "live": await live(arguments[1], arguments[2])
   case "real": await real(arguments[1], arguments[2], arguments[3])
   case "pictures": await pictures(arguments[1], logo: arguments[2])
+  case "readme": await pictures(arguments[1], logo: arguments[2], readme: true)
   case "demo":
     let bridge = Array(arguments.dropFirst())
     let panel = SidebarPanel(SidebarModel { try ClaudeCode.find(bridge: bridge) }); demo = panel
-    panel.model.logo = NSImage(contentsOfFile: "Extension/icon.png")
+    panel.model.logo = NSImage(contentsOfFile: "Extension/logo.png")
     let close = panel.model.close; panel.model.close = { close(); panel.model.shutDown(); NSApp.terminate(nil) }
     return panel.show()
   default: print("See the top of main.swift"); exit(2)

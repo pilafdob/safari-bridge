@@ -12,6 +12,7 @@ struct SidebarView: View {
       if model.items.isEmpty { welcome } else { chat }
       VStack(spacing: 8) {
         if let q = model.questions.first { QuestionCard(question: q, more: model.questions.count - 1, model: model) }
+        if let v = model.update { updateRow(v) }
         composer
         Text("Unofficial. Claude can make mistakes, so check its work.").font(Theme.tiny).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
       }.padding(.horizontal, 12).padding(.bottom, 9)
@@ -39,7 +40,7 @@ struct SidebarView: View {
     VStack(spacing: 14) {
       Spacer()
       Logo(image: model.logo, size: 34)
-      Text("How can I help you today?").font(.system(size: 24, design: .serif)).multilineTextAlignment(.center)
+      Text(Theme.greeting).font(.system(size: 24, design: Theme.design)).multilineTextAlignment(.center)
       Text("I can see and use the tabs you have open, except private windows and blocked sites.").font(Theme.small).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
       Spacer(); Spacer()
     }.padding(24).frame(maxWidth: .infinity)
@@ -57,6 +58,17 @@ struct SidebarView: View {
     if model.state == .stopping { return "Stopping…" }
     guard model.state == .working, model.questions.isEmpty else { return nil }
     return model.isThinking ? "Thinking…" : "Working…"
+  }
+
+  private func updateRow(_ version: String) -> some View {
+    HStack(spacing: 8) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Version \(version) is ready").foregroundStyle(Theme.secondary)
+        Text("Restarts \(Product.name) and clears this chat").foregroundStyle(Theme.muted)
+      }.lineLimit(1)
+      Spacer(minLength: 0)
+      Button("Update") { model.installUpdate() }.buttonStyle(FilledButton()).disabled(model.state != .idle)
+    }.font(Theme.small).padding(.horizontal, 4)
   }
 
   private var composer: some View {
@@ -82,7 +94,7 @@ struct SidebarView: View {
         } label: { pill(nil, modelName, Theme.secondary) }.disabled(model.models.isEmpty).help("Model").accessibilityLabel("Model: \(modelName)")
         if model.state == .idle {
           let empty = model.draft.allSatisfy(\.isWhitespace)
-          Button { model.send(); typing = true } label: { round("arrow.up", Theme.clay.opacity(empty ? 0.45 : 1), .white) }.disabled(empty).help("Send").accessibilityLabel("Send message")
+          Button { model.send(); typing = true } label: { round("arrow.up", Theme.accent.opacity(empty ? 0.45 : 1), Theme.onAccent) }.disabled(empty).help("Send").accessibilityLabel("Send message")
         } else {
           Button { model.stop() } label: { round("stop.fill", Theme.text, Theme.surface).opacity(model.state == .stopping ? 0.4 : 1) }.disabled(model.state == .stopping).help("Stop (Esc)").accessibilityLabel("Stop Claude")
         }
@@ -119,8 +131,8 @@ struct SidebarView: View {
 private struct Logo: View {
   let image: NSImage?, size: CGFloat
   var body: some View {
-    if let image { Image(nsImage: image).renderingMode(.template).resizable().interpolation(.high).foregroundStyle(Theme.clay).scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
-    else { Image(systemName: "sparkle").font(.system(size: size * 0.8)).foregroundStyle(Theme.clay).accessibilityHidden(true) }
+    if let image { Image(nsImage: image).resizable().interpolation(.high).scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+    else { Image(systemName: "sparkle").font(.system(size: size * 0.8)).foregroundStyle(Theme.accent).accessibilityHidden(true) }
   }
 }
 private struct Working: View {

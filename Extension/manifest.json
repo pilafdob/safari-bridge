@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Safari Bridge",
+  "name": "Cablespan",
   "version": "0.1.0",
-  "description": "Lets Claude use its own Safari window, and tabs you choose to share. Unofficial.",
+  "description": "Lets Claude work in your Safari, within limits you set. Unofficial.",
   "background": { "service_worker": "background.js" },
-  "icons": { "72": "icon.png" },
-  "action": { "default_title": "Safari Bridge", "default_icon": { "72": "icon.png" } },
+  "icons": { "256": "icon.png" },
+  "action": { "default_title": "Cablespan", "default_icon": { "128": "logo.png" } },
   "options_ui": { "page": "settings.html", "open_in_tab": true },
   "permissions": ["nativeMessaging", "scripting", "storage", "tabs", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"]

@@ -1,0 +1,8 @@
+{
+  "name": "cablespan",
+  "version": "0.1.0",
+  "description": "Lets Claude read and act in your own signed-in Safari on macOS, within limits you set. Needs the Cablespan app. Independent project, not made by Anthropic or Apple.",
+  "author": { "name": "pilafdob", "url": "https://github.com/pilafdob" },
+  "license": "MIT",
+  "keywords": ["safari", "browser", "macos"]
+}

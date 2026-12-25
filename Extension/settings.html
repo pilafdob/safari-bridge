@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><title>Safari Bridge settings</title>
+<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><title>Settings</title>
 <style>
 body{font:15px/1.5 -apple-system,system-ui;max-width:42em;margin:0 auto;padding:2em 1em}
-h1{font-size:1.5em}h2{font-size:1.1em;margin:2em 0 .5em}p{margin:.5em 0}
+h1{font-size:1.5em;display:flex;align-items:center;gap:12px}h2{font-size:1.1em;margin:2em 0 .5em}p{margin:.5em 0}
 button,select,input{font:inherit;min-height:28px}form{display:flex;gap:8px;flex-wrap:wrap}input[type=text]{flex:1;min-width:12em}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid #8884;overflow-wrap:anywhere}
 .now{border:1px solid #8886;border-radius:10px;padding:8px 16px}#status{font-weight:600}#stop{color:#c00}@media(prefers-color-scheme:dark){#stop{color:#ff6b6b}}.quiet{opacity:.7}[hidden]{display:none!important}
 </style>
-<h1>Safari Bridge settings</h1>
+<h1><img src="icon.png" alt="" width="36" height="36"> <span><span class="name"></span> settings</span></h1>
 <p id="problem" role="alert" hidden></p>
 <main id="main" hidden>
 <section class="now">
 <p id="status" role="status"></p>
-<p id="access" hidden>Safari doesn't let Safari Bridge work on every website yet. <button id="allowSites">Allow websites…</button></p>
+<p id="access" hidden>Safari doesn't let <span class="name"></span> work on every website yet. <button id="allowSites">Allow websites…</button></p>
 <p><button id="useProfile" hidden>Let Claude work in this profile</button> <button id="stop" hidden>Stop Claude</button><button id="resume" hidden>Let Claude continue</button></p>
 <p id="tab" hidden><span class="quiet">You came from</span> <b id="host"></b> <button id="share">Share that tab with Claude</button><button id="unshare">Stop sharing that tab</button></p>
 </section>
@@ -31,6 +31,12 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 
 <p><button id="clearLog">Clear activity</button></p>
 <table><tbody id="log"></tbody></table>
 <p id="noLog" class="quiet">Nothing yet.</p>
+<div id="updates"><h2>Updates</h2>
+<p>Version <span id="version"></span>. <span id="updateStatus" role="status"></span></p>
+<p><button id="checkUpdate">Check for updates</button><button id="installUpdate">Update and restart <span class="name"></span></button></p>
+<p><label><input type="checkbox" id="autoUpdate"> Look for updates once a day</label></p>
+<p class="quiet">This asks GitHub for the newest version number and sends nothing about you. Nothing is installed until you click.</p></div>
+<p class="quiet"><small><span class="name"></span> is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.</small></p>
 </main>
 <script src="settings.js"></script>
 </html>

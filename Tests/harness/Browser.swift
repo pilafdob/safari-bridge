@@ -9,8 +9,16 @@ import WebKit
   var port: WKWebExtension.MessagePort?
   var onNative: ([String: Any]) -> [String: Any] = { _ in [:] }
   private let store = WKWebsiteDataStore.nonPersistent()
+  private var copies: [URL] = []
+  func cleanUp() { for c in copies { try? FileManager.default.removeItem(at: c) } }
 
-  func load(_ folder: URL) async throws {
+  private static let startPages = """
+    { const tabs = globalThis.keepTabs = browser.tabs, query = tabs.query.bind(tabs); tabs.query = async (q) => (await query(q)).map((t) => t.width === 1 ? { ...t, url: "favorites://", title: "Start Page" } : t); }
+    """
+  func load(_ original: URL) async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sb-\(UUID().uuidString)"), script = folder.appendingPathComponent("background.js")
+    try FileManager.default.copyItem(at: original, to: folder); copies.append(folder)
+    try (Self.startPages + String(contentsOf: script, encoding: .utf8)).write(to: script, atomically: true, encoding: .utf8)
     let ext = try await WKWebExtension(resourceBaseURL: folder)
     for e in ext.errors { print("  manifest: \(e.localizedDescription)") }
     context = WKWebExtensionContext(for: ext)
@@ -76,6 +84,11 @@ import WebKit
   unowned let browser: Browser; var tabs: [Tab] = []; var active: Tab?; var box = CGRect(x: 0, y: 0, width: 1000, height: 700)
   func frame(for c: WKWebExtensionContext) -> CGRect { box }
   func screenFrame(for c: WKWebExtensionContext) -> CGRect { CGRect(x: 0, y: 0, width: 2000, height: 1200) }
+  var state = WKWebExtension.WindowState.normal
+  func windowState(for c: WKWebExtensionContext) -> WKWebExtension.WindowState { state }
+  func setWindowState(_ s: WKWebExtension.WindowState, for c: WKWebExtensionContext) async throws { state = s }
+  func focus(for c: WKWebExtensionContext) async throws { browser.windows.removeAll { $0 === self }; browser.windows.insert(self, at: 0); browser.controller.didFocusWindow(self) }
+  func close(for c: WKWebExtensionContext) async throws { for t in tabs { try await t.close(for: c) } }
   func setFrame(_ r: CGRect, for c: WKWebExtensionContext) async throws { box = r }
   init(_ b: Browser) { browser = b }
   func tabs(for c: WKWebExtensionContext) -> [any WKWebExtensionTab] { tabs }
@@ -91,9 +104,10 @@ import WebKit
   func window(for c: WKWebExtensionContext) -> (any WKWebExtensionWindow)? { window }
   func indexInWindow(for c: WKWebExtensionContext) -> Int { window?.tabs.firstIndex(of: self) ?? 0 }
   func webView(for c: WKWebExtensionContext) -> WKWebView? { view }
-  /// Safari's start page has this address until the tab goes somewhere.
+  /// Safari gives its start page the address favorites://, which WebKit alone hides. A width of 1 tells `load` to add it.
+  /// `keepTabs` holds on to the changed object, which WebKit would otherwise throw away and make anew.
   var isStartPage = false
-  func url(for c: WKWebExtensionContext) -> URL? { view.url ?? (isStartPage ? URL(string: "favorites://") : nil) }
+  func size(for c: WKWebExtensionContext) -> CGSize { isStartPage && view.url == nil ? CGSize(width: 1, height: 1) : view.frame.size }
   func isSelected(for c: WKWebExtensionContext) -> Bool { window?.active === self }
   func activate(for c: WKWebExtensionContext) async throws {
     let old = window?.active; window?.active = self; browser.controller.didActivateTab(self, previousActiveTab: old)

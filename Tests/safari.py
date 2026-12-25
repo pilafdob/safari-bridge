@@ -31,7 +31,7 @@ try:
         time.sleep(150); start = time.time(); text, err = read(tab)
         check(f"still reads it after 150 s idle ({(time.time()-start)*1000:.0f} ms)", "Walruses" in text, text); raise SystemExit(bool(t.bad))
     if "--ask" in sys.argv:
-        print("  Click Allow Once in each of the 3 Safari Bridge windows.")
+        print("  Click Allow Once in each of the 3 Cablespan windows.")
         go(tab, A + "/strict"); text, err = h.tool("javascript_tool", {"tabId": tab, "action": "javascript_exec", "text": "const t = document.title\nt + ' ' + (1 + 1)"}); check("runs code on a page that forbids eval", "Strict 2" in text, text)
         go(tab, A + "/upload"); found, _ = h.tool("find", {"tabId": tab, "query": "file"}); refs = re.findall(r"\[(ref_\w+)\]", found)
         with tempfile.TemporaryDirectory() as d:
@@ -80,7 +80,7 @@ try:
     if m: mine.append(int(m[1]))
     check("a new-tab link opens as Claude's tab", m and "Title: Article" in text, text)
     if "--share" in sys.argv:
-        print(f"  Open {A}/second in your own window, click the Safari Bridge button and share the tab. Waiting up to 2 minutes."); found = None
+        print(f"  Open {A}/second in your own window, click the Cablespan button and share the tab. Waiting up to 2 minutes."); found = None
         for _ in range(120):
             text, _ = h.tool("tabs_context"); found = re.search(r"^(\d+): .*/second.*shared by the user", text, re.M)
             if found: break

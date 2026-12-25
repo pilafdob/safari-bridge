@@ -20,18 +20,19 @@ struct SetupView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text("Set up Safari Bridge").font(.title2).bold()
-      step(1, model.enabled, "Turn on the extension", "In Safari's settings, tick Safari Bridge in the profile Claude should use.") {
+      HStack(spacing: 12) { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48).accessibilityHidden(true); Text("Set up \(Product.name)").font(.title2).bold() }
+      step(1, model.enabled, "Turn on the extension", "In Safari's settings, tick \(Product.name) in the profile Claude should use.") {
         Button("Open Safari Extension Settings") { model.openSafariSettings() }
       }
-      step(2, model.profileChosen, "Choose the profile", "In the profile Claude should use, click the Claude logo in Safari's toolbar, then \"Let Claude work in this profile\".") { EmptyView() }
-      step(3, model.everySite, "Allow every website", "In Safari's extension settings, or on the page the toolbar button opens, set Safari Bridge to allow every website. Your site rules still apply.") { EmptyView() }
+      step(2, model.profileChosen, "Choose the profile", "In the profile Claude should use, click the \(Product.name) button in Safari's toolbar, then \"Let Claude work in this profile\".") { EmptyView() }
+      step(3, model.everySite, "Allow every website", "In Safari's extension settings, or on the page the toolbar button opens, set \(Product.name) to allow every website. Your site rules still apply.") { EmptyView() }
       Divider()
       Label(model.connected ? "Safari is connected" : "Safari isn't connected yet", systemImage: model.connected ? "checkmark.circle.fill" : "circle.dotted")
         .foregroundStyle(model.connected ? .green : .secondary)
-      Text("The Claude logo in Safari's toolbar opens the chat sidebar. Site rules, activity and Stop are in the settings behind its gear. You can close this window; Safari Bridge keeps running in the background and opens by itself when Claude needs it.")
+      Text("The \(Product.name) button in Safari's toolbar opens the chat sidebar. Site rules, activity and Stop are in the settings behind its gear. You can close this window; \(Product.name) keeps running in the background and opens by itself when Claude needs it.")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      HStack { Spacer(); Button("Quit Safari Bridge") { NSApp.terminate(nil) } }
+      Text("\(Product.name) is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      HStack { Spacer(); Button("Quit \(Product.name)") { NSApp.terminate(nil) } }
     }
     .padding(24).frame(width: 440)
     .task { while !Task.isCancelled { await model.refresh(); try? await Task.sleep(for: .seconds(1)) } }

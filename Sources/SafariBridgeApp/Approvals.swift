@@ -26,7 +26,7 @@ import SwiftUI
 
   private func show(_ q: Question) {
     let p = NSPanel(contentViewController: NSHostingController(rootView: ApprovalView(q: q, done: { [weak self] in self?.finish($0) }, wait: Wait())))
-    p.styleMask = [.titled, .nonactivatingPanel]; p.title = "Safari Bridge"
+    p.styleMask = [.titled, .nonactivatingPanel]; p.title = "\(Product.name)"
     p.level = .floating; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     p.center(); p.orderFrontRegardless()
@@ -56,7 +56,7 @@ struct ApprovalView: View {
         .frame(height: min(200, 34 + 17 * CGFloat(special.detail.count / 45 + special.detail.split(separator: "\n").count - 1)))
         .background(.quaternary, in: .rect(cornerRadius: 6))
       }
-      Text((q.special?.warning ?? "Claude would use your login on this site.") + (remembers ? " \"Always Allow\" can be changed in Safari Bridge's settings in Safari." : ""))
+      Text((q.special?.warning ?? "Claude would use your login on this site.") + (remembers ? " \"Always Allow\" can be changed in \(Product.name)'s settings in Safari." : ""))
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       HStack {
         if remembers { Button(q.special == nil ? "Always Allow" : "Always Allow Code Here") { done(.always) } }

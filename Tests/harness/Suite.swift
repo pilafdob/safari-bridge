@@ -57,7 +57,7 @@ import WebKit
       do { try await body() } catch { if failed.count == before { check(false, "threw", "\(error)") } }
       if let c = b?.context, !c.errors.isEmpty { check(false, "no extension errors", c.errors.map(\.localizedDescription).joined(separator: "; ")) }
       if let c = b?.context { try? b.controller.unload(c) }
-      b = nil
+      b?.cleanUp(); b = nil
       print("  \(failed.count == before ? "ok" : "failed") \(String(format: "%.1f", -t.timeIntervalSinceNow))s")
     }
     serverInput.fileHandleForWriting.closeFile()
@@ -65,7 +65,7 @@ import WebKit
 
   var tests: [(String, () async throws -> Void)] { [
     ("policy rules", policyRules), ("not connected", notConnected), ("read a page", readPage), ("private tabs stay invisible", privateTabs),
-    ("sharing", sharing), ("open tabs in the sidebar", sidebarTabs), ("making room", room), ("toolbar button", popup), ("blocked sites", blocked), ("page moves mid-read", pageMoves), ("ask", ask), ("hostile page", hostile),
+    ("sharing", sharing), ("open tabs in the sidebar", sidebarTabs), ("making room", room), ("windows", windowTests), ("toolbar button", popup), ("blocked sites", blocked), ("page moves mid-read", pageMoves), ("ask", ask), ("hostile page", hostile),
     ("stop", stop), ("extension reload", reload), ("late and repeated commands", late), ("history and slow pages", history), ("bad input", badInput),
     ("settings page", settingsPage), ("switching profiles", profiles), ("questions", openQuestions), ("waiting for Safari", waiting),
     ("form", form), ("embedded pages", frames), ("shadow DOM", shadow), ("editor", editor), ("links", links), ("secret fields", secrets), ("mouse", mouse), ("screenshots", screenshots), ("idle", idle),
@@ -285,7 +285,7 @@ import WebKit
     check(!list.text.contains("token") && !list.text.contains("private=1"), "without the end of an address, which can hold logins", list.text)
     check(s.tabs.isEmpty, "listing takes nothing")
     let id = Int(lines.first { $0.contains("/article") }!.prefix { $0.isNumber })!, other = Int(lines.first { $0.contains("/second") }!.prefix { $0.isNumber })!
-    var r = await call("get_page_text", ["tabId": id]); check(r.isError, "other clients still can't use one", r.text)
+    var r = await call("get_page_text", ["tabId": id]); check(r.isError && s.tabs.isEmpty, "other clients still can't use one, or take it", r.text)
     r = await side("get_page_text", ["tabId": id]); check(r.text.contains("Walruses"), "the sidebar can", r.text)
     r = await call("get_page_text", ["tabId": id]); check(r.isError && r.text.contains("isn't one Claude can use"), "other clients can't, even now", r.text)
     list = await call("tabs_context"); check(list.text.hasPrefix("Claude has no tabs"), "nor see it", list.text)
@@ -311,6 +311,33 @@ import WebKit
     r = await side("tabs_close", ["tabId": mine]); check(!r.isError, "and can close it again", r.text)
   }
 
+  func windowTests() async throws {
+    try await setUp(); s.desk = { CGRect(x: 0, y: 30, width: 1200, height: 800) }; var last: CGRect?; s.arranged = { last = $0 }
+    let user = b.windows[0]; b.openTab(user, URL(string: l("/second"))!); try await Task.sleep(for: .milliseconds(400)); let userWindow = "Window"
+    // Another client sees and touches only Claude's own window.
+    var r = await call("safari_windows", ["action": "list"]); check(!r.text.contains(userWindow + " "), "other clients don't see the user's window", r.text)
+    let raws = try await s.ask("windows", [:])["windows"] as? [[String: Any]] ?? [], uid = (raws.first?["id"] as? NSNumber)?.intValue ?? 0; check(raws.count == 1, "which is there", "\(raws)")
+    for a in ["resize", "minimize", "restore", "close", "move_tabs"] { r = await call("safari_windows", ["action": a, "windowId": uid, "width": 500, "tabIds": []]); check(r.isError, "nor \(a) it", r.text) }
+    r = await call("safari_windows", ["action": "arrange", "windowIds": [uid]]); check(r.isError, "nor arrange it", r.text)
+    let mine = await newTab(); r = await call("safari_windows", ["action": "list"]); check(r.text.contains("Tabs: \(mine) (showing)") && !r.text.contains("Window \(uid):"), "but do see Claude's own", r.text)
+    let own = b.windows[0]; let oid = Int(r.text.firstMatch(of: /Window (\d+):/)?.1 ?? "") ?? 0
+    r = await call("safari_windows", ["action": "resize", "windowId": oid, "left": 100, "top": 90, "width": 640, "height": 480]); check(own.box.size == CGSize(width: 640, height: 480) && own.box.minX == 100, "which can be moved and sized", "\(own.box) \(r.text)")
+    r = await call("safari_windows", ["action": "resize", "windowId": oid, "left": 90_000, "width": 1]); check(own.box.minX <= 1100 && own.box.width == 300, "but not off the screen or too small", "\(own.box)")
+
+    // The sidebar may arrange the user's windows.
+    r = await side("safari_windows", ["action": "list"]); check(r.text.contains("Window \(uid):") && r.text.contains("/second"), "the sidebar sees all windows and tabs", r.text)
+    r = await side("safari_windows", ["action": "arrange", "windowIds": [uid, oid]]); check(!r.isError && user.box == CGRect(x: 0, y: user.box.minY, width: 600, height: 800) && own.box.minX == 600 && own.box.width == 600, "puts two side by side", "\(user.box) \(own.box) \(r.text)")
+    check(last?.minX == 600, "and tells the sidebar where the last one is", "\(String(describing: last))")
+    r = await side("safari_windows", ["action": "close", "windowId": uid]); check(r.isError && user.tabs.count == 2 && r.text.contains("tabs of the user's"), "but can't close the user's window", r.text)
+    let id = Int(r.text.filter(\.isNumber)) ?? 0; _ = id
+    s.policy.settings.siteRules["localhost"] = .block; r = await side("safari_windows", ["action": "list"]); check(!r.text.contains("localhost") && !r.text.contains("Second"), "blocked tabs aren't mentioned", r.text); s.policy.settings.siteRules = [:]
+    r = await call("safari_windows", ["action": "duplicate", "tabId": 4242]); check(r.isError, "no tab that isn't Claude's", r.text)
+    r = await call("safari_windows", ["action": "arrange", "layout": "spiral", "windowIds": [oid]]); check(r.isError, "unknown layouts are refused", r.text)
+    r = await call("safari_windows", ["action": "explode"]); check(r.isError, "and unknown actions", r.text)
+    r = await call("safari_windows", ["action": "close", "windowId": oid]); check(b.windows.count == 1, "Claude's own window can be closed", r.text)
+    let four = Layout.grid.frames(3, in: CGRect(x: 0, y: 0, width: 1000, height: 600)); check(four.map(\.width) == [500, 500, 1000] && four[2].minY == 300, "a grid leaves nothing empty", "\(four)")
+  }
+
   func room() async throws {
     try await setUp(); _ = await newTab(); let user = b.windows.last!; user.box = CGRect(x: 40, y: 0, width: 1500, height: 900)
     _ = try await s.ask("room", ["left": 40, "width": 1500, "height": 900, "newWidth": 1120]); check(user.box.size == CGSize(width: 1120, height: 900) && user.box.minX == 40, "resizes the window at that place", "\(user.box)")
@@ -320,7 +347,7 @@ import WebKit
 
   func popup() async throws {
     try await setUp(chosen: false)
-    var toggled = 0; s.toggleSidebar = { toggled += 1 }
+    var toggled = 0; s.toggleSidebar = { _ in toggled += 1 }
     let v = try await popupPage(); check(toggled == 0, "no sidebar before a profile is chosen")
     let visible = { (id: String) async throws -> Bool in try await v.evaluateJavaScript("document.getElementById('\(id)').checkVisibility()") as? Bool ?? false }
     var on = try await visible("useProfile"); check(on, "offers to use this profile")

@@ -26,6 +26,6 @@ import Foundation
     do {
       try JSONEncoder().encode(value).write(to: file, options: .atomic)
       try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-    } catch { NSLog("Safari Bridge couldn't save \(file.lastPathComponent): \(error.localizedDescription)") }
+    } catch { NSLog("\(Product.name) couldn't save \(file.lastPathComponent): \(error.localizedDescription)") }
   }
 }

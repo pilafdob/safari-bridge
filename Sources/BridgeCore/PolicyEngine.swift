@@ -9,6 +9,8 @@ struct Settings: Codable, Equatable {
   var profile: String?
   /// Sites where the user always lets Claude run its own code. Exact names only, never subdomains.
   var scriptSites: Set<String> = []
+  /// Whether the app asks GitHub once a day for a newer version.
+  var autoUpdate = true
 }
 extension Settings {
   /// Settings saved by an earlier version lack the newer entries. That isn't damage.
@@ -16,6 +18,7 @@ extension Settings {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     siteRules = try c.decode([String: SiteRule].self, forKey: .siteRules); askNewSites = try c.decode(Bool.self, forKey: .askNewSites)
     profile = try c.decodeIfPresent(String.self, forKey: .profile); scriptSites = try c.decodeIfPresent(Set<String>.self, forKey: .scriptSites) ?? []
+    autoUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
   }
 }
 
@@ -36,7 +39,7 @@ struct PolicyEngine {
     get { Saved(settings: settings, stopped: stopped) }
     set { settings = newValue.settings; stopped = newValue.stopped }
   }
-  static let stoppedText = "Claude is stopped. The user can let it continue with the Safari Bridge button in Safari's toolbar."
+  static let stoppedText = "Claude is stopped. The user can let it continue with the \(Product.name) button in Safari's toolbar."
 
   /// Lower-case host without a trailing dot, or nil if the address isn't a normal web page.
   static func site(of url: URL) -> String? {
