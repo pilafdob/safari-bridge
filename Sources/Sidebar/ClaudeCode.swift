@@ -1,19 +1,17 @@
 import Foundation
-import Security
 
 /// The user's own installed Claude Code. We start it as published and never read or keep its sign-in.
-struct ClaudeCode: Sendable {
+struct ClaudeCode: AssistantProgram {
   var executable: URL
   var arguments: [String] = []  // before our own, for tests
   /// The program that offers the Safari tools, normally our signed helper.
   var bridge: [String]
 
-  enum Problem: Error, Equatable { case notInstalled, notGenuine }
   static let server = "safari"
   static var toolPrefix: String { "mcp__\(server)__" }
 
   /// Finds Claude Code and confirms Anthropic signed it. Takes about a second, so call it off the main thread.
-  static func find(bridge: [String]) throws(Problem) -> ClaudeCode {
+  static func find(bridge: [String]) throws(AssistantProblem) -> ClaudeCode {
     let places = [NSHomeDirectory() + "/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
     guard let path = places.first(where: FileManager.default.isExecutableFile) else { throw .notInstalled }
     let real = URL(fileURLWithPath: path).resolvingSymlinksInPath()
@@ -21,11 +19,10 @@ struct ClaudeCode: Sendable {
     return ClaudeCode(executable: real, bridge: bridge)
   }
 
-  static func isGenuine(_ file: URL) -> Bool {
-    var code: SecStaticCode?, wanted: SecRequirement?
-    let rule = "anchor apple generic and identifier \"com.anthropic.claude-code\" and certificate leaf[subject.OU] = \"Q6L2SF6YDW\""
-    return SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess && SecRequirementCreateWithString(rule as CFString, [], &wanted) == errSecSuccess
-      && code != nil && wanted != nil && SecStaticCodeCheckValidity(code!, [], wanted) == errSecSuccess
+  static func isGenuine(_ file: URL) -> Bool { Installed.isGenuine(file, identifier: "com.anthropic.claude-code", team: "Q6L2SF6YDW") }
+
+  func start(model: String, prompt: String, folder: URL, _ handle: @escaping @MainActor (any AssistantProcess, AssistantEvent) -> Void) throws -> any AssistantProcess {
+    try ClaudeProcess(self, model: model, prompt: prompt, folder: folder, handle)
   }
 
   /// An empty folder of our own. Always the same one, so what Claude Code logs about it can be found and removed.
@@ -51,13 +48,10 @@ struct ClaudeCode: Sendable {
     ]
   }
 
-  /// Built from scratch, so an API key or setting in the user's environment can't change who pays or where requests go.
   static var environment: [String: String] {
-    let own = ProcessInfo.processInfo.environment
-    var e = ["PATH": "/usr/bin:/bin", "MAX_MCP_OUTPUT_TOKENS": "200000"]
-    for k in ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG"] { e[k] = own[k] }
+    var e = ["MAX_MCP_OUTPUT_TOKENS": "200000"]
     for k in ["CLAUDE_CODE_SKIP_PROMPT_HISTORY", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING",
               "CLAUDE_CODE_DISABLE_AUTO_MEMORY", "CLAUDE_CODE_DISABLE_CLAUDE_MDS", "CLAUDE_CODE_DISABLE_ARTIFACT"] { e[k] = "1" }
-    return e
+    return Installed.environment(e)
   }
 }

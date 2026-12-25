@@ -20,7 +20,7 @@ struct SetupView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      HStack(spacing: 12) { Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48).accessibilityHidden(true); Text("Set up \(Product.name)").font(.title2).bold() }
+      HStack(spacing: 12) { Image(nsImage: AppDelegate.logo).resizable().frame(width: 48, height: 48).accessibilityHidden(true); Text("Set up \(Product.name)").font(.title2).bold() }
       step(1, model.enabled, "Turn on the extension", "In Safari's settings, tick \(Product.name) in the profile Claude should use.") {
         Button("Open Safari Extension Settings") { model.openSafariSettings() }
       }
@@ -31,7 +31,7 @@ struct SetupView: View {
         .foregroundStyle(model.connected ? .green : .secondary)
       Text("The \(Product.name) button in Safari's toolbar opens the chat sidebar. Site rules, activity and Stop are in the settings behind its gear. You can close this window; \(Product.name) keeps running in the background and opens by itself when Claude needs it.")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      Text("\(Product.name) is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      Text("\(Product.name) is an independent project. It isn't made, approved or supported by Anthropic, OpenAI or Apple. Claude is a trademark of Anthropic. Codex is a product of OpenAI. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       HStack { Spacer(); Button("Quit \(Product.name)") { NSApp.terminate(nil) } }
     }
     .padding(24).frame(width: 440)

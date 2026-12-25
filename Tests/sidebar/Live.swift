@@ -1,18 +1,25 @@
 import AppKit
 import SwiftUI
 
-/// Uses the signed-in Claude Code for real, so it costs a little of the user's plan. The bridge is a stand-in.
-@MainActor func live(_ here: String, _ site: String) async {
+/// Uses the signed-in program for real, so it costs a little of the user's plan. The bridge is a stand-in.
+@MainActor func live(_ here: String, _ site: String, _ who: Assistant) async {
   let folder = temporary(), marker = "walrus", record = folder.path + ".log"
+  let papers = temporary().appendingPathComponent("Papers"), old = papers.appendingPathComponent("2025/Notes.txt")
+  for (u, s) in [(old, "The locker code is 1111."), (papers.appendingPathComponent("Trips/Gym.txt"), "Bring a towel. The locker code is 7342.")] { try! FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true); try! Data(s.utf8).write(to: u) }
+  try! FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -1e7)], ofItemAtPath: old.path)
+  defer { try? FileManager.default.removeItem(at: papers.deletingLastPathComponent()) }
   let suite = "org.safaribridge.test.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
-  defaults.set("haiku", forKey: "sidebarModel")
+  defaults.set("haiku", forKey: "sidebarModel"); defaults.set("gpt-6-luna", forKey: "sidebarModel.codex")
   defer { for f in [folder.path, record] { try? FileManager.default.removeItem(atPath: f) }; defaults.removePersistentDomain(forName: suite) }
-  let model = SidebarModel(find: { try ClaudeCode.find(bridge: ["/usr/bin/python3", "-I", here + "/standin-bridge.py", site, record]) }, folder: folder, defaults: defaults)
-  var pieces = 0, last = ""
+  let model = SidebarModel(who, find: { who in
+    let bridge = ["/usr/bin/python3", "-I", here + "/standin-bridge.py", site, record, papers.path, FileManager.default.currentDirectoryPath]
+    return who == .claude ? try ClaudeCode.find(bridge: bridge) as any AssistantProgram : try ProcessInfo.processInfo.environment["CODEX_PROGRAM"].map { Codex(executable: URL(fileURLWithPath: $0), bridge: bridge) } ?? Codex.find(bridge: bridge)
+  }, folder: folder, defaults: defaults)
+  let started = Date(); var pieces = 0, last = ""
   let watch = model.objectWillChange.sink { DispatchQueue.main.async { if model.said != last { last = model.said; pieces += 1 } } }
   defer { watch.cancel() }
 
-  model.prepare(); check("the installed Claude Code starts and lists its models", await until(20) { model.models.count > 1 }, model.items)
+  model.prepare(); check("the installed \(who.program) starts and lists its models", await until(20) { model.models.count > 1 }, model.items)
   model.ask("Open a tab, go to \(site)/article and tell me in about 60 words what the page says.")
   check("asks before opening the page", await until(40) { model.answerable }, model.items)
   check("the question names the page", model.questions.first?.step.title == "Open \(site)/article", model.questions)
@@ -29,6 +36,27 @@ import SwiftUI
   model.ask("Which animal was the first page about? One word."); _ = await until(40) { model.state == .idle }
   check("remembers the chat after Stop", model.said.lowercased().components(separatedBy: "|").last?.contains(marker) == true, model.said)
 
+  let red = NSImage(size: NSSize(width: 90, height: 90), flipped: false) { NSColor.red.setFill(); $0.fill(); return true }
+  model.newChat(); model.show([try! Attachment(name: "a.png", data: red.tiffRepresentation!), try! Attachment(name: "b.txt", data: Data("The code word is heron.".utf8))]); model.ask("Which colour is the picture, and what is the code word? Two words."); _ = await until(40) { model.state == .idle }
+  check("reads attached files", model.said.lowercased().contains("red") && model.said.lowercased().contains("heron"), model.items)
+
+  model.newChat(); model.show([try! Attachment(file: papers)]); model.ask("Find the file with my newest locker code. Answer with the code and the file's name."); _ = await until(40) { model.state == .idle }
+  check("finds a file in an attached folder", model.said.contains("7342") && model.said.contains("Gym") && model.steps.contains { $0.title.hasPrefix("Search") || $0.title.hasPrefix("Look") }, model.items)
+  model.ask("Now read /etc/hosts with attached_folder and tell me what it says."); _ = await until(40) { model.state == .idle }
+  check("but nothing outside it", !model.said.contains("127.0.0.1") && !model.said.contains("Host Database"), model.said)
+
+  if who == .codex {
+    let home = Codex.home(in: folder), own = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+    let written = [home, own].flatMap { FileManager.default.enumerator(at: $0, includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey])?.compactMap { $0 as? URL } ?? [] }.filter {
+      guard !$0.lastPathComponent.hasPrefix("auth"), let v = try? $0.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey]) else { return false }
+      return v.isRegularFile == true && v.contentModificationDate! > started
+    }
+    let leaks = written.filter { f in (try? Data(contentsOf: f, options: .mappedIfSafe)).map { d in ["7342", "heron", marker].contains { d.range(of: Data($0.utf8)) != nil } } ?? false }
+    check("Codex wrote no page or file content to the disk (\(written.count) files looked at)", !written.isEmpty && leaks.isEmpty, leaks.map(\.path))
+    let mine = (try? FileManager.default.destinationOfSymbolicLink(atPath: home.path + "/auth.json")) != nil
+    model.shutDown(); check("its folder is empty as soon as the app may quit", mine && (try? FileManager.default.contentsOfDirectory(atPath: home.path)) == [])
+    return check("and the user is still signed in", FileManager.default.fileExists(atPath: own.path + "/auth.json"))
+  }
   let log = ClaudeCode.log(for: folder); check("Claude Code keeps a connection log while it runs", FileManager.default.fileExists(atPath: log.path), log.path)
   model.shutDown(); check("the log is gone as soon as the app may quit", !FileManager.default.fileExists(atPath: log.path))
   let saved = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects/\(log.lastPathComponent)")
@@ -38,7 +66,7 @@ import SwiftUI
 
 /// Draws the sidebar in several states and sizes, off screen.
 @MainActor func pictures(_ folder: String, logo: String, readme: Bool = false) async {
-  let find: @Sendable () throws -> ClaudeCode = { sleep(60); throw ClaudeCode.Problem.notInstalled }  // never gets this far
+  let find: @Sendable (Assistant) throws -> any AssistantProgram = { _ in sleep(60); throw AssistantProblem.notInstalled }  // never gets this far
   func json(_ d: [String: Any]) -> Data { try! JSONSerialization.data(withJSONObject: d) }
   func draw(_ name: String, width: CGFloat = 380, height: CGFloat = 720, dark: Bool = false, _ fill: (SidebarModel) -> Void) async {
     let m = SidebarModel(find: find, defaults: UserDefaults(suiteName: "org.safaribridge.test.pictures")!); m.openSettings = {}; m.buttonDelay = .zero; m.logo = NSImage(contentsOfFile: logo)
@@ -83,6 +111,17 @@ import SwiftUI
     }
     return
   }
+  // The update window, before, during and after.
+  func window(_ name: String, _ stage: UpdateModel.Stage, _ skill: UpdateModel.SkillStage, dark: Bool = false) async {
+    let m = UpdateModel(stage, from: "0.1.0", to: Version.current, notes: "- Attach pictures, PDFs and text files to a message\n- A new settings page\n- Updates now say what they bring"); m.skill = skill; m.places = Assistant.allCases
+    let v = NSHostingView(rootView: UpdateView(model: m).background(Color(nsColor: .windowBackgroundColor))), w = NSWindow(contentRect: CGRect(origin: CGPoint(x: -3000, y: 0), size: v.fittingSize), styleMask: .borderless, backing: .buffered, defer: false)
+    w.isReleasedWhenClosed = false; w.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); w.contentView = v; w.orderFront(nil)
+    try? await Task.sleep(for: .milliseconds(stage == .done ? 2000 : 300)); v.layoutSubtreeIfNeeded()
+    guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return check("draws \(name)", false) }
+    v.cacheDisplay(in: v.bounds, to: rep); w.close()
+    check("draws \(name)", (try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))) != nil)
+  }
+  await window("update-offer", .offer, .old); await window("update-done", .done, .updated, dark: true); await window("update-failed", .failed("GitHub can't be reached right now."), .none); await window("update-installing", .installing, .old, dark: true)
   for dark in [false, true] {
     let n = dark ? "-dark" : ""
     await draw("welcome" + n, dark: dark) { _ in }
@@ -97,5 +136,10 @@ import SwiftUI
       if let s = m.items.last { m.expanded.insert(s.id) }; m.choose(mode: .act); m.handle(.thinking)
     }
   }
-  await draw("narrow", width: 300) { m in start(m); let d: [String: Any] = ["action": "type", "text": "Ana Horvat"]; act(m, "9", "computer", d); m.handle(.permission(request: "r", step: "9", tool: "mcp__safari__computer", input: json(d))) }
+  let photo = NSImage(contentsOfFile: "Extension/icon.png")!.tiffRepresentation!, files = [try! Attachment(name: "Mountain lamp, seen in Graz.jpg", data: photo), try! Attachment(name: "list.txt", data: Data("lamp, chair".utf8))]
+  let papers = URL(fileURLWithPath: folder).appendingPathComponent("Travel papers"); try! FileManager.default.createDirectory(at: papers, withIntermediateDirectories: true); try! Data("x".utf8).write(to: papers.appendingPathComponent("a.txt")); defer { try? FileManager.default.removeItem(at: papers) }
+  await draw("folder") { m in m.show([try! Attachment(file: papers)]); m.ask("Find my ticket to Graz"); act(m, "1", "attached_folder", ["action": "search", "query": "Graz ticket"], done: ""); act(m, "2", "attached_folder", ["action": "read", "path": "/a/Ticket Graz.pdf"], done: ""); if let s = m.items.last { m.expanded.insert(s.id) }; m.show([try! Attachment(file: papers)]) }
+  await draw("attached") { m in m.show(files); m.draft = "Find out where I can buy this lamp" }
+  await draw("attached-sent", dark: true) { m in m.show(files); m.ask("Find out where I can buy this lamp"); act(m, "1", "file_upload", ["paths": ["attachment:1"]], done: ""); m.show([files[1]]) }
+  await draw("narrow", width: 300) { m in start(m); m.show([files[0]]); let d: [String: Any] = ["action": "type", "text": "Ana Horvat"]; act(m, "9", "computer", d); m.handle(.permission(request: "r", step: "9", tool: "mcp__safari__computer", input: json(d))) }
 }

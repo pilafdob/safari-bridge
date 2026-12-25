@@ -30,7 +30,7 @@ import SwiftUI
     p.level = .floating; p.hidesOnDeactivate = false; p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     p.center(); p.orderFrontRegardless()
-    NSAccessibility.post(element: p, notification: .announcementRequested, userInfo: [.announcement: "Claude wants to \(q.action): \(q.site)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    NSAccessibility.post(element: p, notification: .announcementRequested, userInfo: [.announcement: "\(q.who) wants to \(q.action): \(q.site)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
     panel = p
   }
 }
@@ -46,7 +46,7 @@ struct ApprovalView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Claude wants to \(q.action)").font(.headline)
+      Text("\(q.who) wants to \(q.action)").font(.headline)
       // The end of a long name is the part that shows who owns the site.
       Text(q.site).font(.title3.monospaced()).lineLimit(1).truncationMode(.head).help(q.site)
       if let special = q.special {
@@ -56,7 +56,7 @@ struct ApprovalView: View {
         .frame(height: min(200, 34 + 17 * CGFloat(special.detail.count / 45 + special.detail.split(separator: "\n").count - 1)))
         .background(.quaternary, in: .rect(cornerRadius: 6))
       }
-      Text((q.special?.warning ?? "Claude would use your login on this site.") + (remembers ? " \"Always Allow\" can be changed in \(Product.name)'s settings in Safari." : ""))
+      Text((q.special?.warning ?? "\(q.who) would use your login on this site.") + (remembers ? " \"Always Allow\" can be changed in \(Product.name)'s settings in Safari." : ""))
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       HStack {
         if remembers { Button(q.special == nil ? "Always Allow" : "Always Allow Code Here") { done(.always) } }

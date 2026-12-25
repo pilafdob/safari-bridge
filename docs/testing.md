@@ -36,3 +36,5 @@ Same engine, different app. These need real Safari:
 - surviving a Safari restart
 - `dispatchMessage` reaching the extension, and the real extension reaching the socket
 - the approval window on screen
+
+Run these with the screen on and unlocked. While it is locked, macOS 27.4 reports new windows at 0.9 of their size, and the docking checks fail.

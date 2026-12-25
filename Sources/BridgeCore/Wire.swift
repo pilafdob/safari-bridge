@@ -76,7 +76,11 @@ final class Connection: Sendable {
 }
 
 /// Whether the call being handled came from the app's own sidebar. Set only by `SocketServer`, from the caller's process.
-enum Caller { @TaskLocal static var isSidebar = false }
+enum Caller {
+  @TaskLocal static var isSidebar = false
+  /// What the client calls itself. Used for the words the user sees and never for what is allowed.
+  @TaskLocal static var client: String?
+}
 
 /// The app's end. Each connection carries one request and its answer. Hanging up early cancels the request.
 final class SocketServer: Sendable {

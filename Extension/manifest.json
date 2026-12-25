@@ -5,7 +5,7 @@
   "description": "Lets Claude work in your Safari, within limits you set. Unofficial.",
   "background": { "service_worker": "background.js" },
   "icons": { "256": "icon.png" },
-  "action": { "default_title": "Cablespan", "default_icon": { "128": "logo.png" } },
+  "action": { "default_title": "Cablespan", "default_icon": { "256": "logo.png" } },
   "options_ui": { "page": "settings.html", "open_in_tab": true },
   "permissions": ["nativeMessaging", "scripting", "storage", "tabs", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"]

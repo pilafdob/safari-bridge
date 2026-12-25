@@ -15,7 +15,7 @@ for size in [16, 32, 128, 256, 512] { for scale in [1, 2] {
 } }
 let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil"); p.arguments = ["-c", "icns", set, "-o", "Sources/SafariBridgeApp/AppIcon.icns"]
 try! p.run(); p.waitUntilExit(); try? FileManager.default.removeItem(atPath: set)
-png("logo", 256, "Extension/icon.png")  // Safari's settings and our settings page
-png("logo", 128, "Extension/logo.png")  // toolbar and sidebar
+png("logo", 256, "Extension/icon.png")  // Safari's settings
+png("mark", 256, "Extension/logo.png")  // toolbar, sidebar and our settings page
 png("app-icon", 1024, "plugin/.claude-plugin/icon.png")
 print(p.terminationStatus == 0 ? "ICONS OK" : "FAILED")

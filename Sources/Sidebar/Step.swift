@@ -10,9 +10,11 @@ struct Step: Identifiable, Equatable {
   var detail = "", pageName: String?
   var image: Data?
 
-  /// `names` holds what find and read_page called each element.
+  /// `names` holds what find and read_page called each element, and the names of attached files.
   init(id: String, tool: String, input: [String: Any], names: [String: String] = [:]) {
     self.id = id
+    var input = input
+    if let paths = input["paths"] as? [String] { input["paths"] = paths.map { names[$0] ?? $0 } }  // an attachment by its real name
     (title, symbol) = Self.words(tool, input)
     if let ref = input["ref"] as? String, let name = names[ref] { pageName = name; title = title.replacing(" on element \(ref)", with: "").replacing("field \(ref)", with: "field") }
   }
@@ -32,10 +34,10 @@ struct Step: Identifiable, Equatable {
   static func name(_ tool: String) -> String? { tool.hasPrefix(ClaudeCode.toolPrefix) ? String(tool.dropFirst(ClaudeCode.toolPrefix.count)) : nil }
 
   /// Calls the sidebar lets through without a question: those that only look, those about Claude's own window and empty
-  /// tabs, and uploads, for which the app itself asks every time and shows the paths. Anything unknown needs a question.
+  /// tabs, uploads, for which the app itself asks every time and shows the paths, and reading in a folder the user attached. Anything unknown needs a question.
   static func needsNoQuestion(_ tool: String, _ input: [String: Any]) -> Bool {
     switch name(tool) {
-    case "tabs_context", "tabs_create", "tabs_close", "get_page_text", "read_page", "find", "read_console_messages", "read_network_requests", "resize_window", "file_upload": true
+    case "tabs_context", "tabs_create", "tabs_close", "get_page_text", "read_page", "find", "read_console_messages", "read_network_requests", "resize_window", "file_upload", "attached_folder": true
     case "safari_windows": !["reload", "duplicate"].contains(input["action"] as? String ?? "reload")
     case "computer": ["screenshot", "zoom", "scroll", "scroll_to", "wait"].contains(input["action"] as? String ?? "")
     default: false
@@ -68,6 +70,13 @@ struct Step: Identifiable, Equatable {
     case "form_input": return ("Set field \(text("ref")) to “\(short(text("value")))”", "character.cursor.ibeam")
     case "javascript_tool": return ("Run code in the page: \(short(text("text")))", "curlybraces")
     case "file_upload": return ("Upload \((input["paths"] as? [String] ?? []).joined(separator: ", "))", "arrow.up.doc")
+    case "attached_folder":
+      let file = short((text("path") as NSString).lastPathComponent)
+      switch text("action") {
+      case "search": return (text("query").isEmpty ? "Look for the newest files" : "Search \(file.isEmpty ? "the folder" : file) for “\(short(text("query")))”", "folder")
+      case "read": return ("Read \(file)", "doc.text")
+      default: return ("Look in \(file.isEmpty ? "the folder" : file)", "folder")
+      }
     case "read_console_messages": return ("Read console", "terminal")
     case "read_network_requests": return ("Read network activity", "network")
     case "safari_windows":

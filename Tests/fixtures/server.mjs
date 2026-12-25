@@ -40,7 +40,8 @@ const pages = {
     <div style="position:absolute;left:0;top:200px;width:100px;height:100px;background:#f00" onclick="document.title='red at '+event.clientX+','+event.clientY"></div>
     <div id=over style="position:absolute;left:200px;top:200px;width:100px;height:40px" onmouseover="this.textContent='hovered'">hover me</div>
     <input type=range aria-label=Volume min=0 max=100 value=0 style="position:absolute;left:400px;top:200px;width:200px;margin:0">`),
-  "/upload": () => page("Upload", `<label for=one>Choose photo</label><input type=file id=one style="display:none"><input type=file id=many multiple aria-label="Many files"><p id=got></p><script>
+  "/upload": () => page("Upload", `<label for=one>Choose photo</label><input type=file id=one style="display:none"><input type=file id=many multiple aria-label="Many files"><button id=zone>Drop zone</button><button>Plain</button><p id=got></p><script>
+    zone.ondragover = (e) => e.preventDefault(); zone.ondrop = (e) => { e.preventDefault(); got.textContent = "dropped " + [...e.dataTransfer.files].map((f) => f.name + "|" + f.size).join(";"); };
     for (const i of [one, many]) i.onchange = async () => { got.textContent = (await Promise.all([...i.files].map(async (f) => f.name + "|" + f.type + "|" + f.size + "|" + (f.size < 100 ? await f.text() : "")))).join(";"); };</script>`),
   // Forbids eval and unknown scripts, as many real sites do. The server sends the matching header.
   "/strict": () => page("Strict", `<p>strict page</p><input type=password value=hunter2>`),

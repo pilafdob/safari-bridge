@@ -32,8 +32,8 @@ func scene(_ n: String) -> URL { URL(string: root.appendingPathComponent("design
 // The real settings page, with made-up settings instead of the app's answer.
 let settings = """
   window.browser = { runtime: { getManifest: () => ({ name: "Cablespan" }), onMessage: { addListener() {} }, sendMessage: async () => ({ ok: true, isClaudeProfile: true, stopped: false, tab: "private", site: "larchlake.example", askNewSites: true,
-    rules: { "larchlake.example": "allow", "mybank.example": "block", "mail.example": "ask" }, scriptSites: [], update: { kind: "current" }, version: "0.1.0", autoUpdate: true,
-    log: [["18:04", "read page", "done"], ["18:04", "fill in", "done"], ["18:05", "click", "user said no"]].map(([t, action, outcome]) => ({ time: `2026-03-02T${t}:00`, site: "larchlake.example", action, outcome })) }) },
+    rules: { "larchlake.example": "allow", "mybank.example": "block", "mail.example": "ask" }, scriptSites: [], assistant: "claude", skills: { claude: { kind: "installed", version: "0.3.0" }, codex: { kind: "none" } }, update: { kind: "current" }, version: "0.3.0", autoUpdate: true,
+    log: [["18:05", "file_upload", "allowed once"], ["18:04", "form_input", "allowed"], ["18:04", "form_input", "allowed"], ["18:03", "get_page_text", "allowed"], ["18:02", "javascript_tool", "refused by user"]].map(([t, action, outcome]) => ({ time: `2026-03-02T${t}:00`, site: "larchlake.example", action, outcome })) }) },
     permissions: { contains: async () => true } };
   """
 let app = NSApplication.shared; app.setActivationPolicy(.accessory)
@@ -43,7 +43,7 @@ Task { @MainActor in
   save(zip(moments, [2.2, 3.6, 4.6]).map { (smaller($0, 1200), $1) }, "assets/demo.gif", .gif)
   save([(moments[2], 0)], "assets/screenshots/01-chat.png"); save([(moments[1], 0)], "assets/screenshots/02-approve.png")
   save([(await shot(scene("windows"), size), 0)], "assets/screenshots/03-windows.png")
-  save([(await shot(root.appendingPathComponent("Extension/settings.html"), CGSize(width: 900, height: 800), before: settings), 0)], "assets/screenshots/04-settings.png")
+  save([(await shot(root.appendingPathComponent("Extension/settings.html"), CGSize(width: 900, height: 1040), before: settings), 0)], "assets/screenshots/04-settings.png")
   save([(smaller(await shot(scene("social"), CGSize(width: 1200, height: 600)), 1280), 0)], "assets/social-preview.png")
   try? FileManager.default.removeItem(at: tmp); exit(0)
 }

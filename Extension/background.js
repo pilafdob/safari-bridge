@@ -47,6 +47,8 @@ const hello = async () => tell({ type: "hello", everySite: await browser.permiss
 /// Safari puts the extension to sleep after a while, and the app can't wake it: messages sent then are lost.
 /// So in Claude's profile only, a timer wakes it every 30 seconds to say it's here.
 /// It's set once and then left alone. Setting it again after every message could lose it if Safari stopped the script right then.
+/// Who is working, for the sign on the page.
+let who = "Claude";
 let awake;
 async function stayAwake(on) {
   if (awake === on) return;
@@ -72,6 +74,7 @@ async function onCommand(m) {
   // Safari can deliver a command late or twice. Each runs once, and never after it has expired.
   if (handled.has(m.id) || Date.now() > m.expires) return;
   handled.add(m.id);
+  who = m.who === "Codex" ? "Codex" : "Claude";
   if (handled.size > 500) handled.delete(handled.values().next().value);
   let reply;
   try {
@@ -337,7 +340,7 @@ async function inPage(tabId, frames, frameId, action, args) {
   const origin = Object.hasOwn(frames, frameId) ? frames[frameId] : undefined;
   if (origin === undefined) throw new Error("That part of the page belongs to a site Claude can't use.");
   const target = { tabId, frameIds: [frameId] };
-  const run = async () => (await browser.scripting.executeScript({ target, func: callPage, args: [origin, action, args, frameId] }))[0]?.result;
+  const run = async () => (await browser.scripting.executeScript({ target, func: callPage, args: [origin, action, { ...args, who }, frameId] }))[0]?.result;
   let r = await run();
   if (r?.load) { await browser.scripting.executeScript({ target, files: ["page.js"] }); r = await run(); }
   if (!r || r.load) throw new Error("Safari doesn't allow the extension on this page. The user can allow it in Safari's extension settings.");
@@ -419,17 +422,17 @@ browser.runtime.onMessage.addListener((m, sender) => {
   if (sender.id === browser.runtime.id && sender.url?.split(/[?#]/)[0] === settingsPage) return fromSettings(m);
 });
 
-async function fromSettings({ type, url, rule, on }) {
+async function fromSettings({ type, url, rule, on, who }) {
   await ready;
   const tab = clicked == null ? undefined : await browser.tabs.get(clicked).catch(() => undefined);
-  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts", "autoUpdate", "checkUpdate", "installUpdate"].includes(type)) return {};
+  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts", "autoUpdate", "checkUpdate", "installUpdate", "assistant", "installSkill", "removeSkill"].includes(type)) return {};
   if (["share", "unshare"].includes(type)) {
     if (!tab) throw new Error("That tab is closed.");
     if (type === "share" && tab.incognito) throw new Error("Private tabs can't be shared.");
     if (type === "unshare") { allowed.delete(tab.id); await save(); }
     const answer = await tell({ type, tabId: tab.id });
     if (type === "share" && answer.tab === "shared") { allowed.add(tab.id); await save(); }
-  } else if (type !== "show") await tell({ type, url, rule, on });
+  } else if (type !== "show") await tell({ type, url, rule, on, who });
   const state = await tell({ type: "state", tabId: tab?.id, url: tab?.url });
   return state.ok ? { ...state, ...(await tell({ type: "config" })) } : {};
 }

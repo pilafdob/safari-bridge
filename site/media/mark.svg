@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="62 170 900 900">
+  <title>Cablespan logo inside the app</title>
+  <!-- One colour and no tile: in the toolbar, Safari paints a mostly grey icon blue. -->
+  <g transform="translate(0 74)">
+    <g fill="none" stroke="#EE7436" stroke-width="72" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M112 640 Q236 590 286 420 A226 226 0 0 0 738 420 Q788 590 912 640"/>
+      <path d="M286 420 V820 M738 420 V820"/><path d="M112 740 H912"/>
+      <path d="M286 420 A226 226 0 0 1 738 420"/></g>
+    <g transform="translate(512 420) rotate(30)" fill="#EE7436"><path d="M0 -158 L-70 0 L70 0 Z"/><path d="M0 158 L-70 0 L70 0 Z" fill-opacity=".5"/></g>
+  </g>
+</svg>

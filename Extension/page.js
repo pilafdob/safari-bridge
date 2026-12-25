@@ -421,18 +421,26 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
     return { done: describe(el) };
   }
 
-  /// Puts files the user has approved into a file field.
+  /// Puts files the user has approved into a file field, or drops them on a page's drop area.
   function files({ ref: r, files: given }) {
     const at = byRef(r), el = isFile(at) ? at : at.closest("label")?.control;
-    if (!el || !isFile(el)) throw new Error("That isn't a file field. Use find with \"file\" to get its ref.");
+    const all = new DataTransfer(), names = given.map((f) => f.name).join(", ");
+    for (const f of given) all.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+    if (!el || !isFile(el)) {
+      const box = at.getBoundingClientRect(), where = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+      const send = (type) => { const e = new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer: all, ...where }); at.dispatchEvent(e); return e.defaultPrevented; };
+      // A page that takes drops says so by stopping the browser's own answer to dragover.
+      send("dragenter");
+      if (!send("dragover")) { send("dragleave"); throw new Error("That isn't a file field, and it doesn't take dropped files. Use find with \"file\" to get the field's ref."); }
+      send("drop");
+      return { done: `Dropped ${names} on ${describe(at)}. Check that the page took it` };
+    }
     if (el.disabled) throw new Error("That field can't be changed.");
     if (given.length > 1 && !el.multiple) throw new Error("That field takes only one file.");
-    const all = new DataTransfer();
-    for (const f of given) all.items.add(new File([Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
     el.files = all.files;
     if (el.files.length !== given.length) throw new Error("The field didn't accept the files.");
     el.dispatchEvent(new Event("input", { bubbles: true, composed: true })); el.dispatchEvent(new Event("change", { bubbles: true }));
-    return { done: `${describe(el)} now holds ${given.map((f) => f.name).join(", ")}` };
+    return { done: `${describe(el)} now holds ${names}` };
   }
 
   // ---- Network ----
@@ -457,20 +465,20 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
 
   // ---- Showing the user, and hiding what a screenshot must not contain ----
 
-  let sign, fade;
-  function showSign() {
+  let sign, fade, label;
+  function showSign(who) {
     if (window !== window.top) return;
     if (!sign?.isConnected) {
       sign = document.createElement("claude-bridge-sign");
       sign.style.cssText = "all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important";
       // Styles are set one by one, because a page's security policy can forbid style sheets.
-      const edge = document.createElement("div"), label = document.createElement("div");
+      const edge = document.createElement("div"); label = document.createElement("div");
       edge.style.cssText = "position:absolute;inset:0;box-shadow:inset 0 0 0 3px #ee6d3b";
       label.style.cssText = "position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:#ee6d3b;color:#1a1a1a;font:600 13px -apple-system,system-ui;white-space:nowrap";
-      label.textContent = "Claude is working here";
       edge.append(label); sign.attachShadow({ mode: "closed" }).append(edge);
       document.documentElement.append(sign);
     }
+    label.textContent = `${who} is working here`;
     clearTimeout(fade); fade = setTimeout(() => sign.remove(), 6000);
   }
   let undo = [], covered = new Set();
@@ -500,7 +508,7 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
   const actions = { text, tree, find, click, hover, drag, scroll, scrollTo, type, key, form, files, network, cover, uncover };
   return async (action, args, inFrame) => {
     frame = inFrame;
-    if (!["cover", "uncover"].includes(action)) showSign();
+    if (!["cover", "uncover"].includes(action)) showSign(args.who);
     return actions[action](args);
   };
 })() });

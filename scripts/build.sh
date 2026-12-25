@@ -1,13 +1,9 @@
 #!/bin/zsh
 # Builds and signs Cablespan with Command Line Tools only. Needs an Apple Development certificate.
-# Usage: scripts/build.sh [public | personal]   The app goes to build/<edition>.noindex/, a folder macOS doesn't search for apps.
-#   public    the bridge logo everywhere. The only one that may be published
-#   personal  the same, with personal/logo.png in the toolbar and sidebar. That folder is never committed
+# Usage: scripts/build.sh   The app goes to build/public.noindex/, a folder macOS doesn't search for apps.
 set -euo pipefail
 cd "${0:a:h}/.."
-edition=${1:-public}; [[ $edition == (public|personal) ]] || { echo "Usage: scripts/build.sh [public | personal]"; exit 1; }
-[[ $edition == public || -f personal/logo.png ]] || { echo "The personal version needs personal/logo.png."; exit 1; }
-VERSION=$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/BridgeCore/Version.swift); BASE=org.safaribridge; REPO=pilafdob/safari-bridge; T=arm64-apple-macos27.3
+VERSION=$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/BridgeCore/Version.swift); BASE=org.safaribridge; REPO=pilafdob/cablespan; T=arm64-apple-macos27.3
 ID=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')
 [[ -n $ID ]] || { echo "No Apple Development certificate found."; exit 1; }
 TEAM=$(security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject -nameopt multiline | awk -F' = ' '/organizationalUnitName/{print $2}')
@@ -23,7 +19,8 @@ swiftc $flags -application-extension -parse-as-library -module-name SafariBridge
 for p in $pids; do wait $p; done
 cp Extension/* "$AX/Contents/Resources/"; sed -i '' "s/\"version\": \".*\"/\"version\": \"$VERSION\"/" "$AX/Contents/Resources/manifest.json"
 mkdir -p "$APP/Contents/Resources"; cp Sources/SafariBridgeApp/AppIcon.icns "$APP/Contents/Resources/"
-if [[ $edition == personal ]]; then mkdir "$APP/Contents/Resources/personal"; cp personal/logo.png "$APP/Contents/Resources/personal/"; cp personal/logo.png "$AX/Contents/Resources/"; fi
+# The skill for Claude Code and Codex, which the user can install from the settings.
+mkdir "$APP/Contents/Resources/Skill"; cp -R plugin .claude-plugin "$APP/Contents/Resources/Skill/"; find "$APP/Contents/Resources/Skill" -name .DS_Store -delete
 
 plist() { # file, executable, identifier, type, extra
 cat > "$1" <<P
@@ -46,5 +43,5 @@ sign --entitlements $tmp/sandbox.ent "$AX"
 sign --entitlements $tmp/plain.ent "$APP"
 codesign --verify --deep --strict "$APP"
 
-out=build/$edition.noindex; mkdir -p $out; rm -rf $out/*.app(N); mv "$APP" $out/
+out=build/public.noindex; mkdir -p $out; rm -rf $out/*.app(N); mv "$APP" $out/
 echo "BUILD OK: $out/$NAME.app ($VERSION)"

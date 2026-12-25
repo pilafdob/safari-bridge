@@ -7,7 +7,7 @@ enum Approval { case deny, once, always }
 
 /// Something that needs the user's yes even on a site Claude may use. `detail` is the exact code or files.
 struct Special { var warning: String, detail: String, mayRemember: Bool }
-struct Question { var site: String, action: String, special: Special? }
+struct Question { var site: String, action: String, special: Special?, who = Assistant.claude.name }
 
 struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var action: String; var outcome: String }
 
@@ -22,7 +22,15 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   var clearLog: () -> Void = {}
   /// Told whether the Safari window is in full screen.
   var toggleSidebar: (Bool) -> Void = { _ in }
+  /// A file the user attached to the sidebar's chat, by the name Claude has for it.
+  var attachment: (String) -> (name: String, data: Data)? = { _ in nil }
+  /// Lists, searches or reads in the folders attached to the sidebar's chat. `logged` names the action for the activity list.
+  var folder: @MainActor ([String: Any]) async throws -> (text: String, image: Data?, logged: String) = { _ in throw Failure("No folder is attached.") }
   var updater: Updater?
+  /// Opens the window that says what an update brings. Only a click there installs it.
+  var showUpdate: () -> Void = {}
+  /// The skill in the user's Claude Code and Codex: how it's doing, and installing or removing it.
+  var skills: () -> [String: Any] = { [:] }, changeSkill: (Assistant, Bool) -> Void = { _, _ in }
   /// The part of the screen windows may fill, and what to do once they were arranged. The sidebar needs its own strip.
   var desk: () -> CGRect = { CGRect(x: 0, y: 25, width: 1440, height: 800) }, arranged: (CGRect) -> Void = { _ in }
   var changed: (Saved) -> Void = { _ in }
@@ -52,6 +60,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
 
   func call(_ tool: String, _ args: [String: Any]) async -> ToolResult {
     do {
+      if tool == "attached_folder" { return try await attachedFolder(args) }
       try await prepare()
       if tool == "computer", ["screenshot", "zoom"].contains(args["action"] as? String) { return try await screenshot(try await ownedTab(args), args) }
       return ToolResult(text: try await perform(tool, args))
@@ -149,7 +158,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
         // One question at a time. The answer to an earlier one may settle this one, so decide again after it.
         if let question { _ = await question.value; try Task.checkCancellation(); continue }
         // Cleared before the answer is handed out, so a waiting call never finds a question that is already over.
-        let asking = Task { defer { question = nil }; return await approve(Question(site: site, action: purpose, special: special)) }
+        let asking = Task { defer { question = nil }; return await approve(Question(site: site, action: purpose, special: special, who: who)) }
         question = asking
         let answer = await withTaskCancellationHandler { await asking.value } onCancel: { asking.cancel() }
         try Task.checkCancellation()
@@ -256,13 +265,16 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
 
   func record(_ site: String, _ action: String, _ outcome: String) { log(LogEntry(site: site, action: action, outcome: outcome)) }
 
+  /// Who is asking, for the words the user sees.
+  private var who: String { (Caller.isSidebar ? policy.settings.assistant : Caller.client.flatMap(Assistant.init) ?? .claude).name }
+
   // MARK: Extension messages
 
   func ask(_ command: String, _ args: [String: Any]) async throws -> [String: Any] {
     guard let profile = policy.settings.profile, let run else { throw Failure("Safari isn't connected.") }
     let id = UUID().uuidString
     let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
-    let message: [String: Any] = ["id": id, "profile": profile, "run": run, "command": command, "args": args,
+    let message: [String: Any] = ["id": id, "profile": profile, "run": run, "command": command, "args": args, "who": who,
                                   "expires": (Date().timeIntervalSince1970 + min(seconds, 10)) * 1000]
     let late = Task { try await Task.sleep(for: timeout); finish(id, .failure(Failure("Safari didn't answer in time."))) }
     defer { late.cancel() }
@@ -318,10 +330,12 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "askNewSites": if let on = m["on"] as? Bool { policy.settings.askNewSites = on }
     case "clearLog": clearLog()
     case "autoUpdate": if let on = m["on"] as? Bool { policy.settings.autoUpdate = on }
+    case "assistant": if let a = (m["who"] as? String).flatMap(Assistant.init) { policy.settings.assistant = a }
+    case "installSkill", "removeSkill": if let a = (m["who"] as? String).flatMap(Assistant.init) { changeSkill(a, m["type"] as? String == "installSkill") }
     case "checkUpdate": Task { await updater?.check() }
-    case "installUpdate": Task { await updater?.install() }
+    case "installUpdate": showUpdate()
     case "config":
-      return ["ok": true, "version": Version.current, "autoUpdate": policy.settings.autoUpdate, "update": updateState, "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(),
+      return ["ok": true, "version": Version.current, "autoUpdate": policy.settings.autoUpdate, "assistant": policy.settings.assistant.rawValue, "update": updateState, "skills": skills(), "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(),
               "log": readLog().suffix(200).reversed().map { ["time": $0.time.timeIntervalSince1970 * 1000, "site": $0.site, "action": $0.action, "outcome": $0.outcome] as [String: Any] }]
     case "state": break
     default: return [:]

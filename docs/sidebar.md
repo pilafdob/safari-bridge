@@ -1,12 +1,12 @@
 # Sidebar
 
-A Claude chat docked beside Safari, modelled on the Claude in Chrome side panel. It's in `Sources/Sidebar/`, is built into Cablespan.app, and opens with the toolbar button. [How it's connected](#how-its-connected) is below.
+A chat with Claude or Codex docked beside Safari, modelled on the Claude in Chrome side panel. It's in `Sources/Sidebar/`, is built into Cablespan.app, and opens with the toolbar button. [How it's connected](#how-its-connected) is below.
 
 ```
-sidebar (window of Cablespan.app) ── stdio ── claude (the user's own) ── stdio ── safari-bridge ── socket ── app ── Safari
+sidebar (window of Cablespan.app) ── stdio ── claude or codex (the user's own) ── stdio ── safari-bridge ── socket ── app ── Safari
 ```
 
-The sidebar never calls a Safari tool itself. Claude Code calls the normal helper, so the policy, approvals, Stop, tab list and activity log apply as they do to any other Claude client. The sidebar can only refuse more.
+The sidebar never calls a Safari tool itself. Claude Code or Codex calls the normal helper, so the policy, approvals, Stop, tab list and activity log apply as they do to any other Claude client. The sidebar can only refuse more.
 
 ## Decisions
 
@@ -21,6 +21,21 @@ Confirmed by the user on 2026-12-25: no sign-in of our own, the installed Claude
 - `--bare` can't be used: it ignores a subscription sign-in and needs an API key.
 
 **Decided for the public version.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance) (read 2026-12-25) points both ways. A user may sign in to the unmodified Claude Code with their own plan. But developers of products "should use API key authentication" and may not route requests through users' plans on their behalf. It names their sales team for questions. A personal build is the user running their own Claude Code. Anthropic can't be asked, so the README and website recommend an API account (`claude auth login --console`) and nothing advertises the sidebar for paid plans.
+
+### Or the user's Codex
+
+Asked for by the user on 2026-12-25, chosen in the settings (`Settings.assistant`). Tested with Codex 0.177.4. `Codex.swift` speaks to `codex app-server`, one JSON message per line over stdio. `AssistantProcess.swift` holds what both programs share, so the chat itself doesn't know which one answers.
+
+- We start the installed program, after checking OpenAI's signature on it (identifier `codex`, team `2DC432GLL2`). npm's `codex` is a script, so we start the real program in the same package. If there is no other, we use the copy inside ChatGPT.app (`Contents/Resources/codex-cli/CodexCLI.app`). Its `bin/codex` is only a script.
+- **A home of its own.** Codex adds `~/.codex/AGENTS.md` and the user's skills to every request. So `CODEX_HOME` is a folder of ours that holds only links to the sign-in files, and is emptied after each chat. A link and never a copy, because Codex changes the sign-in when it renews it. Checked with a made-up sign-in: Codex writes through the link. The idea comes from [OWLA Butler](https://github.com/pilafdob/owla-butler).
+- **No tools but ours.** No work folder and shell (`environments: []`), read-only sandbox, its own features off one by one, because there's no single switch. Newer versions may add some, so the chat closes when Codex reports any kind of step we don't know, another server or a hook.
+- **Every tool call is put to the sidebar.** Codex can also let a second model approve, and a user's settings may ask for that. We ask for the user's approval, read back what Codex confirms, and close the chat if it differs.
+- The chat isn't saved (`ephemeral`), history and usage data are off.
+- Codex can't take changed input with a yes. PDFs go in as text, or as pictures of the pages when scanned.
+
+OWLA Butler passes its tools on through a private port on this Mac. We don't need one: our helper and its socket already do that, and "no network port" stays.
+
+**Not settled:** OpenAI's [app server page](https://learn.chatgpt.com/docs/app-server.md) and [terms for signing in with ChatGPT](https://openai.com/policies/sign-in-with-chatgpt-terms/) (read 2026-12-25) don't clearly say whether another developer's app may use the sign-in the user already has in Codex. Read them again before a release.
 
 ### Where it lives: a window of the app
 
@@ -46,13 +61,44 @@ Reference: Claude in Chrome 1.0.124 from the Chrome Web Store, publisher Anthrop
 | Approval | Allow once, Allow for this chat, Deny | Same. Buttons wake after 0.7 s. Shows the action, and separately what the page calls the element |
 | Stop | Button | Button, Esc or ⌘. From that moment every call is refused |
 | Model | Menu by the message box | Same, listed by Claude Code. The choice is remembered |
+| Attachments | Files and screenshots | Attach, paste or drop files, or a whole folder. See [Attachments](#attachments) |
 | Look | Serif answers, clay accent, floating message box | Same layout and colours, with macOS fonts (New York, SF) |
 | Toggle | Toolbar button, ⌘E | Toolbar button. In another Safari window it moves the sidebar there. Safari uses ⌘E for Find, so a key would have to be another one |
-| Not built | Plans, saved chats, attachments, dictation, shortcuts and skills, recording, scheduled tasks, notifications | |
+| Not built | Plans, saved chats, dictation, shortcuts and skills, recording, scheduled tasks, notifications | |
 
 Return sends, Shift-Return starts a new line, ⌘N starts a new chat, ⌘W closes. Closing the sidebar stops Claude and keeps the chat until New chat or quitting.
 
 Links in answers show their real address before opening. Pictures in answers are never loaded, because a page could use their address to leak data.
+
+## Attachments
+
+Added in 0.2.0 (`Attachment.swift`). Up to 10 files of 10 MB each, and 20 MB for Claude to read per message.
+
+| File | What Claude gets |
+|---|---|
+| Pictures macOS can open | A copy of at most 1568 pixels, without hidden details such as the place a photo was taken |
+| PDF, up to 100 pages, no password | The file |
+| Text, code, RTF, Word (.docx) | The text, up to 100,000 characters |
+| Anything else | Its name. It can still be uploaded |
+
+- **In memory only.** Files are read when the user adds them, never written anywhere, and forgotten with the chat. Checked with Claude Code 2.1.358: it leaves no copy either.
+- **Uploading:** Claude names an attachment as `attachment:1` in `file_upload`. The app looks it up in the sidebar (`BridgeService.attachment`), only for calls from the sidebar, and asks the user as for any upload. So pasted pictures work without a file on disk. The website gets the original file, hidden details included.
+- **Folders** (`AttachedFolder.swift`). The message holds only the folder's path and how many files it has. Claude looks inside with `attached_folder`, a tool of the app:
+
+  | Action | What it does |
+  |---|---|
+  | `list` | Shows one folder |
+  | `search` | Finds files by words in their path and, with `contents`, by words inside text files, PDFs and Word documents. Newest first, 20 seconds at most |
+  | `read` | Gives a file's text in parts of 44,000 characters, a picture, or one page of a PDF as a picture. 10 MB at most |
+
+  - Only for calls from the sidebar, only in folders sent in this chat, and refused after Stop. The helper lists the tool only when started with `--sidebar`, but the app decides.
+  - Links are followed before the check, and after opening a file the app asks macOS what was really opened. A path outside gets the same answer whether or not it exists.
+  - Hidden files and Library folders are left out (`PrivatePath`, also used for uploads). The disk, `/Users` and the home folder itself can't be attached.
+  - Files that are only in iCloud aren't downloaded for a search, only when Claude reads them.
+  - No question for reading, because the user chose the folder. Uploading a file from it asks as always and shows its path.
+  - The activity list says "Search your folder" and the like, without names.
+  - **The risk:** a hostile page could try to get Claude to look something up in the folder and send it out. Sending needs an address, click, typing or upload, which asks first unless the user chose "Act without asking".
+- **Drops** are taken by the whole sidebar (`DropView`). The message box would otherwise turn a dropped file into its path.
 
 ## What Claude Code writes to disk
 
@@ -66,16 +112,20 @@ Links in answers show their real address before opening. Pictures in answers are
 
 This covers the sidebar only. Claude Code or Claude Desktop used directly keep their own transcripts, including page text read through Cablespan. The user can turn that off for a session with `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`.
 
+## What Codex writes to disk
+
+Looked at after a real chat with Codex 0.177.4: its databases and logs go to our folder, and neither they nor `~/.codex` held any page or file text. Our folder is emptied when the chat's process ends and before the app quits, but only by the chat that has it now: an older Codex that closed late once removed the next chat's sign-in link. The copy in ChatGPT.app (0.179.0-alpha.5.1) passes the same live test; `CODEX_PROGRAM=<path>` picks it.
+
 ## Testing
 
 | Command | What it does | Time |
 |---|---|---|
-| `Tests/sidebar/run.sh` | Stand-ins for Claude Code, docking to a window of its own, keys sent to its own panel, and pictures of each state in `build/sidebar-pictures/` | about 12 s |
-| `Tests/sidebar/run.sh live` | Also the user's real Claude Code with a stand-in bridge. Uses a little of their plan (Haiku) | about 15 s |
-| `Tests/sidebar/run.sh real` | The whole chain in real Safari with the built app and helper, on the test site | under a minute |
+| `Tests/sidebar/run.sh` | Stand-ins for Claude Code and Codex, installing the skill into throwaway folders with the real programs, docking to a window of its own, keys sent to its own panel, and pictures of each state in `build/sidebar-pictures/` | about 12 s |
+| `Tests/sidebar/run.sh live [claude \| codex]` | Also the user's real programs, or one of them, with a stand-in bridge. Uses a little of their plans (small models) | under a minute |
+| `Tests/sidebar/run.sh real [claude \| codex]` | The whole chain in real Safari with the built app and helper, on the test site | under a minute |
 | `Tests/sidebar/run.sh demo ["/Applications/Cablespan.app/Contents/Helpers/safari-bridge"]` | Opens the sidebar to try by hand. Without the helper it uses the stand-in | |
 
-`scripts/check.sh` runs the first one. `scripts/check-the-checks.sh` removes three of the sidebar's protections and expects these tests to notice.
+`scripts/check.sh` runs the first one. `scripts/check-the-checks.sh` removes the sidebar's protections one by one and expects these tests to notice.
 
 On 2026-12-25 `real` passed with the sidebar built into the app, but its docking part was skipped because Safari was on another desktop. `real` opens a sidebar of its own, not the app's.
 
@@ -102,7 +152,8 @@ Decided by the user on 2026-12-25: the toolbar button opens the sidebar, as in C
 | Sidebar, when there's no room | Safari's window | The app sends `room` with the window's position and its new width, and the extension resizes the window that is there. Closing the sidebar gives the width back, unless the user resized the window meanwhile |
 | Claude in the sidebar | The user's open tabs | See [Open tabs](#open-tabs). `Caller.isSidebar` marks its calls, `tabs` lists, `take` gives access to one tab, `drop` ends it |
 | Stop in settings | Sidebar | `service.changed` stops the chat, and `isStopped` refuses every call until the user resumes |
-| Quitting the app | Claude Code | `applicationWillTerminate` ends it and removes its log |
+| Settings, Sidebar | Who answers | `assistant` message, saved by `PolicyEngine`. The sidebar starts a new chat with the other one |
+| Quitting the app | Claude Code or Codex | `applicationWillTerminate` ends it and removes its log |
 
 `settings` and `room` come from the user's use of the sidebar. They aren't tools, so Claude can't call them.
 
@@ -122,6 +173,6 @@ There's no keyboard shortcut. One would go in `commands` in `manifest.json`, wit
 
 The app's own site question still appears in its floating window, also for calls from the sidebar. Showing it inside the sidebar would need the app to know which client a call came from.
 
-The look depends on the version (`Theme.isPersonal`). The public one has the bridge logo, a grey accent and the system font. The personal one keeps the Claude logo, clay and serif answers. See [releases.md](releases.md).
+The look is our own: the bridge logo, a grey accent and the system font.
 
 **Full screen.** The extension tells the app that Safari is in full screen, because resizing such a window would end full screen. The sidebar then floats over the page at the right and can be dragged by its background. It docks again when full screen ends.

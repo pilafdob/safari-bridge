@@ -5,6 +5,8 @@ set -euo pipefail
 cd "${0:a:h}/.."; mkdir -p build
 for f in Extension/*.js Tests/fixtures/*.mjs; do node --check $f; done
 if grep -n '"content_scripts"\|externally_connectable\|web_accessible' Extension/manifest.json; then echo "FAIL manifest adds page access"; exit 1; fi
+v=$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/BridgeCore/Version.swift)
+grep -q "\"version\": \"$v\"" plugin/.claude-plugin/plugin.json && grep -q "^## $v" CHANGELOG.md || { echo "FAIL the plugin and CHANGELOG.md must have version $v too"; exit 1; }
 src=(Sources/BridgeCore/*.swift Tests/harness/*.swift)
 if [[ ! -x build/harness || -n $(find $src -newer build/harness) ]]; then
   swiftc -swift-version 6 -Onone -target arm64-apple-macos27.3 $src -o build/harness

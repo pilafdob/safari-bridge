@@ -8,13 +8,13 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#d9e2e5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12323e" media="(prefers-color-scheme: dark)">
-<link rel="canonical" href="https://pilafdob.github.io/safari-bridge/">
+<link rel="canonical" href="https://pilafdob.github.io/cablespan/">
 <link rel="icon" href="media/logo.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cablespan: Claude in your own Safari">
 <meta property="og:description" content="A free Mac app and Safari extension. Claude asks before it clicks or types.">
-<meta property="og:url" content="https://pilafdob.github.io/safari-bridge/">
-<meta property="og:image" content="https://pilafdob.github.io/safari-bridge/media/og.png">
+<meta property="og:url" content="https://pilafdob.github.io/cablespan/">
+<meta property="og:image" content="https://pilafdob.github.io/cablespan/media/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A card reads: Claude wants to act. Set field to Pine Cabin. Deny, Allow for this chat, Allow once.">
@@ -25,7 +25,7 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="wrap top">
   <a class="name" href="#main"><img src="media/logo.svg" alt="" width="36" height="36">Cablespan</a>
-  <nav aria-label="Main"><a href="#install">Install</a><a href="https://github.com/pilafdob/safari-bridge">GitHub</a></nav>
+  <nav aria-label="Main"><a href="#install">Install</a><a href="https://github.com/pilafdob/cablespan">GitHub</a></nav>
 </header>
 
 <main id="main">
@@ -35,7 +35,7 @@
 
   <div class="demo" id="demo" role="group" aria-label="Demo of Cablespan with a made-up website">
     <div class="window">
-      <div class="bar"><span class="address">larchlake.example/cabins</span><img src="media/logo.svg" alt="" width="24" height="24"></div>
+      <div class="bar"><span class="address">larchlake.example/cabins</span><img src="media/mark.svg" alt="" width="24" height="24"></div>
       <div class="page" id="page">
         <h2>Larch Lake Cabins</h2>
         <p>Three small cabins by the water. A demo page.</p>
@@ -89,7 +89,7 @@
 
 <section class="wrap about">
   <p>Cablespan is a free Mac app with a Safari extension. It opens a chat beside the page you're on, in the Safari where you're already signed in. Claude Code and Claude's desktop chat can use it too.</p>
-  <p>It's version 0.1.0, and there is no ready-made download yet. For now you <a href="#install">build it yourself</a>.</p>
+  <p>It's version 0.3.0, and there is no ready-made download yet. For now you <a href="#install">build it yourself</a>.</p>
 </section>
 
 <section class="wrap" id="sees">
@@ -158,35 +158,34 @@
   <div class="prose">
     <p>Clicks and keys are simulated, and a few sites ignore them. Google Docs draws its text as a picture, so Claude has to read it from screenshots. Safari doesn't let extensions manage tab groups.</p>
     <p>Web pages can try to trick an AI. Claude is told to treat page text as information, and a page can't change Cablespan's rules. Still, watch what it does on important sites, and block the ones it should never touch.</p>
-    <p>What Claude reads goes to Anthropic through your own account. Cablespan has no server and no telemetry. Once a day it asks GitHub for a new version, which you can turn off.</p>
+    <p>What Claude reads goes to Anthropic through your own account, or to OpenAI if you choose Codex for the sidebar. Cablespan has no server and no telemetry. Once a day it asks GitHub for a new version, which you can turn off.</p>
   </div>
 </section>
 
 <section class="wrap" id="install">
   <h2>Install it</h2>
-  <p>You need a Mac with Apple silicon and macOS 27.3 or later, Apple's Command Line Tools, and an Apple Development certificate in your keychain. The sidebar also needs <a href="https://code.claude.com/docs/en/overview">Claude Code</a>, installed and signed in. Your use counts towards your Claude account, and its limits and prices apply. For other developers' apps, Anthropic recommends an API account over a Pro or Max plan. To use one, sign in with <code>claude auth login --console</code>.</p>
+  <p>You need a Mac with Apple silicon and macOS 27.3 or later, Apple's Command Line Tools, and an Apple Development certificate in your keychain. The sidebar also needs <a href="https://code.claude.com/docs/en/overview">Claude Code</a>, installed and signed in. Or choose <a href="https://learn.chatgpt.com/docs/codex">Codex</a> in the settings, also installed and signed in. Your use counts towards your own account, and its limits and prices apply. For other developers' apps, Anthropic recommends an API account over a Pro or Max plan. To use one, sign in with <code>claude auth login --console</code>.</p>
   <ol class="steps">
     <li><h3>Build the app</h3>
-      <div class="code"><pre><code>git clone https://github.com/pilafdob/safari-bridge.git
-cd safari-bridge
-scripts/build.sh public
-scripts/install.sh public</code></pre></div></li>
+      <div class="code"><pre><code>git clone https://github.com/pilafdob/cablespan.git
+cd cablespan
+scripts/build.sh
+scripts/install.sh</code></pre></div></li>
     <li><h3>Follow the three steps in its window</h3>
       <p>Turn on the extension, choose the Safari profile Claude may use, and allow websites.</p></li>
     <li><h3>Click the bridge in Safari's toolbar</h3>
       <p>The sidebar opens beside the page. Ask something.</p></li>
   </ol>
-  <h3>To use it from Claude Code as well</h3>
-  <div class="code"><pre><code>claude plugin marketplace add pilafdob/safari-bridge
-claude plugin install cablespan@cablespan</code></pre></div>
-  <p>For Claude's desktop chat, see the <a href="https://github.com/pilafdob/safari-bridge/blob/main/plugin/README.md">plugin guide</a>.</p>
+  <h3>To use it from Claude Code, ChatGPT or Codex as well</h3>
+  <p>Click the gear in the sidebar and install the skill under <b>Skill</b>. You can remove it there too.</p>
+  <p>For Claude's desktop chat, see the <a href="https://github.com/pilafdob/cablespan/blob/main/plugin/README.md">plugin guide</a>.</p>
 </section>
 </main>
 
 <footer class="wrap">
-  <nav aria-label="Project"><a href="https://github.com/pilafdob/safari-bridge/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/pilafdob/safari-bridge/blob/main/SECURITY.md">Report a security problem</a><a href="https://github.com/pilafdob/safari-bridge/blob/main/LICENSE">MIT licence</a><a href="https://github.com/pilafdob/safari-bridge/issues">Report a bug</a></nav>
+  <nav aria-label="Project"><a href="https://github.com/pilafdob/cablespan/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/pilafdob/cablespan/blob/main/SECURITY.md">Report a security problem</a><a href="https://github.com/pilafdob/cablespan/blob/main/LICENSE">MIT licence</a><a href="https://github.com/pilafdob/cablespan/issues">Report a bug</a></nav>
   <p><a href="https://github.com/SDLLL/claude-for-safari">claude-for-safari</a> and <a href="https://github.com/Epistates/MCPSafari">MCPSafari</a>, both MIT, gave Cablespan ideas. No code was copied from them.</p>
-  <p>Cablespan is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.</p>
+  <p>Cablespan is an independent project. It isn't made, approved or supported by Anthropic, OpenAI or Apple. Claude is a trademark of Anthropic. Codex is a product of OpenAI. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.</p>
 </footer>
 <script src="demo.js"></script>
 </body>

@@ -1,6 +1,6 @@
 # Instagram captions
 
-`design/social/render.swift` builds the pictures from the README's screenshots, the app's own sidebar and the website's demo. Every caption matches the README, so keep it that way when you edit one. Instagram doesn't make links in captions clickable: put https://pilafdob.github.io/safari-bridge/ in the bio, once the site is online.
+`design/social/render.swift` builds the pictures from the README's screenshots, the app's own sidebar and the website's demo. Every caption matches the README, so keep it that way when you edit one. Instagram doesn't make links in captions clickable: put https://pilafdob.github.io/cablespan/ in the bio, once the site is online.
 
 Don't post before there is a download. The captions say "link in bio", and today that leads to building the app yourself.
 
@@ -38,7 +38,7 @@ Link in bio.
 
 ## story-ask-the-page.png
 
-Sticker text: "Ask the page". Add a link sticker to https://pilafdob.github.io/safari-bridge/ in the free space at the bottom.
+Sticker text: "Ask the page". Add a link sticker to https://pilafdob.github.io/cablespan/ in the free space at the bottom.
 
 ## reel-you-decide.mp4 (17 s, no sound)
 

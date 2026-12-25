@@ -8,13 +8,13 @@ import SwiftUI
   static let extensionID = "\(Trust.base).\(Role.safariExtension.rawValue)"
   private static let safariID = "com.apple.Safari"
   private let service = BridgeService(), approvals = Approvals(), setup = SetupModel()
-  private var server: SocketServer?, window: NSWindow?, sidebar: SidebarPanel?
+  private var server: SocketServer?, window: NSWindow?, sidebar: SidebarPanel?, updateScreen: UpdateScreen?
 
   func applicationDidFinishLaunching(_ note: Notification) {
     guard let trust = Trust.own, let folder = trust.folder, let path = trust.socketPath else { return quit("This copy of \(Product.name) isn't signed correctly. Build it again with scripts/build.sh.") }
     let store = Store(folder), service = service
     service.policy.saved = store.load()
-    service.changed = { [weak self] in store.save($0); if $0.stopped { self?.sidebar?.model.stop() } }
+    service.changed = { [weak self] in store.save($0); self?.sidebar?.model.choose(assistant: $0.settings.assistant); if $0.stopped { self?.sidebar?.model.stop() } }
     service.toggleSidebar = { [weak self] in self?.toggleSidebar(inFullScreen: $0) }
     service.log = { store.add($0) }
     service.readLog = { store.log }
@@ -37,14 +37,20 @@ import SwiftUI
     setup.isEverySite = { service.everySite }
     setup.isProfileChosen = { service.policy.settings.profile != nil }
     startUpdates(trust)
+    let source = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Skill"), skills = Skills { await Skill.find($0, source) }
+    service.skills = { skills.look(); return skills.report }
+    service.changeSkill = { skills.change($0, install: $1) }
+    updateScreen = UpdateScreen(service.updater, skills)
+    service.showUpdate = { [weak self] in self?.updateScreen?.offer() }
+    updateScreen?.welcome(isKnown: service.policy.settings.profile != nil)
     if !CommandLine.arguments.contains("--background") { showSetup() }
   }
 
   /// Looks for a newer version once a day, if the user hasn't turned that off. Installing always waits for their click.
   private func startUpdates(_ trust: Trust) {
     guard let repo = Bundle.main.object(forInfoDictionaryKey: "SafariBridgeRepo") as? String else { return }
-    let app = Bundle.main.bundleURL, isOwn = FileManager.default.fileExists(atPath: Updater.ownLogo(app).path)
-    let updater = Updater(app: app, trust: trust, source: .gitHub(repo, signedIn: isOwn))
+    let app = Bundle.main.bundleURL
+    let updater = Updater(app: app, trust: trust, source: .gitHub(repo))
     updater.changed = { [weak self, weak updater] in self?.sidebar?.model.update = updater?.newVersion }
     updater.relaunch = {
       let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -64,19 +70,25 @@ import SwiftUI
   private func toggleSidebar(inFullScreen: Bool) {
     if let sidebar { return sidebar.toggle(inFullScreen: inFullScreen) }
     let app = Bundle.main.bundleURL, helper = app.appendingPathComponent("Contents/Helpers/safari-bridge").path
-    let model = SidebarModel(find: { try ClaudeCode.find(bridge: [helper]) })
-    model.logo = NSImage(contentsOf: app.appendingPathComponent("Contents/PlugIns/Extension.appex/Contents/Resources/logo.png"))
+    let model = SidebarModel(service.policy.settings.assistant, find: { who in who == .claude ? try ClaudeCode.find(bridge: [helper, "--sidebar"]) as any AssistantProgram : try Codex.find(bridge: [helper, "--sidebar"]) })
+    model.logo = Self.logo
     model.isStopped = { [service] in service.policy.stopped }
     model.openSettings = { [service] in Task { _ = try? await service.ask("settings", [:]) } }
     let panel = SidebarPanel(model)
     panel.setWidth = { [service] w, width in Task { _ = try? await service.ask("room", ["left": w.minX, "width": w.width, "height": w.height, "newWidth": width]) } }
     panel.closed = { [service] in service.sidebarClosed() }
+    service.attachment = { [weak model] in model?.sent[$0].map { ($0.name, $0.data) } }
+    service.folder = { [weak model] args in
+      let r = AttachedFolder.Request(args)
+      do { let a = try await AttachedFolder.answer(r, in: model?.folders ?? []); return (a.text, a.image, r.logged) }
+      catch let p as Attachment.Problem { throw BridgeService.Failure(p.text) }
+    }
     model.update = service.updater?.newVersion
-    model.installUpdate = { [service] in Task { await service.updater?.install() } }
+    model.installUpdate = { [service] in service.showUpdate() }
     sidebar = panel
     panel.toggle(inFullScreen: inFullScreen)
   }
-  /// Also ends the sidebar's Claude Code and removes its log.
+  /// Also ends the sidebar's Claude Code or Codex and removes what it left.
   func applicationWillTerminate(_ note: Notification) { sidebar?.model.shutDown() }
 
   private func connect() {
@@ -97,13 +109,16 @@ import SwiftUI
   }
 
   /// The roles never mix: only the extension may report what the user clicked, and only the helper may call tools.
+  /// The logo inside the app. The app's icon is another one.
+  static var logo: NSImage { NSImage(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/PlugIns/Extension.appex/Contents/Resources/logo.png")) ?? NSApp.applicationIconImage }
+
   private static func answer(_ service: BridgeService, _ role: Role, _ request: Data) async -> Data {
     guard let m = try? JSONSerialization.jsonObject(with: request) as? [String: Any] else { return Data("{}".utf8) }
     var answer: [String: Any] = [:]
     switch role {
     case .safariExtension: answer = service.fromExtension(m)
     case .helper:
-      let r = await service.call(m["tool"] as? String ?? "", m["args"] as? [String: Any] ?? [:])
+      let r = await Caller.$client.withValue(m["client"] as? String) { await service.call(m["tool"] as? String ?? "", m["args"] as? [String: Any] ?? [:]) }
       answer = ["text": r.text, "isError": r.isError]
       if let image = r.image { answer["image"] = image }
     case .app: break

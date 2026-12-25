@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "${0:a:h}/.."; public="build/public.noindex/Cablespan.app"; X=Contents/PlugIns/Extension.appex/Contents/Resources
 new=$(find Sources/{BridgeCore,SafariBridgeApp,SafariExtension,Sidebar,safari-bridge} Extension scripts/build.sh -newer "$public/Contents/Info.plist" 2>/dev/null | head -1)
-[[ -d $public && -z $new ]] || scripts/build.sh public > /dev/null || exit 1
+[[ -d $public && -z $new ]] || scripts/build.sh > /dev/null || exit 1
 ID=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}'); src=(Sources/BridgeCore/{Trust,Version,Updater}.swift Tests/updater/main.swift)
 [[ -x build/updater-test && -z $(find $src -newer build/updater-test) ]] || { swiftc -swift-version 6 -Onone -target arm64-apple-macos27.3 $src -o build/updater-test && codesign -f -s $ID -i org.safaribridge.test.updater build/updater-test 2>/dev/null; } || exit 1
 d=$(mktemp -d); trap 'rm -rf $d' EXIT; bad=0
@@ -30,12 +30,20 @@ check "refuses an older version" "$(try good v0.0.9)" "not installed*current*"
 check "a refusal changes nothing" "$(version) $(codesign --verify --deep --strict "$d/apps/Cablespan.app" 2>&1)" "$(defaults read "$PWD/$public/Contents/Info" CFBundleShortVersionString) "
 check "installs a newer version" "$(try good v9.0.0) $(version)" "installed 9.0.0"
 
-# A copy with the user's own logo keeps it, and only it differs from the published version.
-installed; app="$d/apps/Cablespan.app"; mkdir "$app/Contents/Resources/personal"; echo "own logo" > "$app/Contents/Resources/personal/logo.png"
-check "updates a personal copy" "$(try good v9.0.0) $(version)" "installed 9.0.0"
-check "which keeps its logo" "$(<"$app/$X/logo.png") $(<"$app/Contents/Resources/personal/logo.png")" "own logo own logo"
-check "but Safari's settings show the bridge" "$(cmp "$app/$X/icon.png" Extension/icon.png 2>&1)" ""
+# The installed update is whole and keeps its rights.
+app="$d/apps/Cablespan.app"
 check "and it's signed properly" "$(codesign --verify --deep --strict "$app" 2>&1)" ""
 ent() { codesign -d --entitlements - --xml "$1" 2>/dev/null; codesign -dv "$1" 2>&1 | grep -o "flags=.*runtime\|^Identifier.*"; }
 for p in "" /Contents/PlugIns/Extension.appex /Contents/Helpers/safari-bridge; do check "with the same rights${p:+ (${p:t})}" "$([[ -n "$(ent "$app$p")" && "$(ent "$app$p")" == "$(ent "$public$p")" ]] && echo same)" same; done
+# A session of Claude that was open before the update goes on with the new helper.
+cp "$public/Contents/Helpers/safari-bridge" $d/helper
+check "an open session moves to the new helper" "$(python3 -I - $d <<'P'
+import json, os, subprocess, sys
+d = sys.argv[1]; h = subprocess.Popen([d + "/helper"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+def ask(i): h.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": "ping"}) + "\n"); h.stdin.flush(); return h.stdout.readline().strip()
+old = ask(1)
+open(d + "/next", "w").write('#!/bin/sh\nwhile read -r l; do echo "new $l"; done\n'); os.chmod(d + "/next", 0o755); os.replace(d + "/next", d + "/helper")
+new = ask(2) + ask(3); h.stdin.close(); print("result" in old, new.count("new {"), '"id": 3' in new, h.wait(5))
+P
+)" "True 2 True 0"
 (( bad )) && { echo "FAIL update"; exit 1; }; echo "PASS update"

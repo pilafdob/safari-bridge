@@ -1,18 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// The public version has a look of its own, so nobody takes it for an Anthropic product. A personal copy, which holds the
-/// user's own logo, may look like Claude's chat window. Both use only fonts that come with macOS.
+/// A look of our own, so nobody takes the app for an Anthropic or OpenAI product. Only fonts that come with macOS.
 enum Theme {
-  static let isPersonal = Bundle.main.url(forResource: "logo", withExtension: "png", subdirectory: "personal") != nil
-  static let greeting = isPersonal ? "How can I help you today?" : "What should Claude do in Safari?"
-  static let design: Font.Design = isPersonal ? .serif : .default
   static let surface = pair(0xFCFCFC, 0x151515), raised = pair(0xFFFFFF, 0x202020), text = pair(0x0B0B0B, 0xF6F6F6)
   static let secondary = pair(0x5E5E5E, 0xB3B3B3), muted = pair(0x797979, 0x959595)
-  static let accent = isPersonal ? Color(nsColor: hex(0xC6613F)) : pair(0x3A3B40, 0xDADADF), onAccent = isPersonal ? .white : pair(0xFFFFFF, 0x151515)
+  static let accent = pair(0x3A3B40, 0xDADADF), onAccent = pair(0xFFFFFF, 0x151515)
   static let warning = pair(0x9A5B13, 0xE9B15E), danger = pair(0xB3372F, 0xF08A80), link = pair(0x184E95, 0x9FC5F4)
   static let wash = ink(0.05), hover = ink(0.075), line = ink(0.11)
-  static let answer = Font.system(size: 15.5, design: design), ui = Font.system(size: 14), small = Font.system(size: 13), tiny = Font.system(size: 11)
+  static let answer = Font.system(size: 15.5), ui = Font.system(size: 14), small = Font.system(size: 13), tiny = Font.system(size: 11)
 
   private static func hex(_ v: Int) -> NSColor { NSColor(srgbRed: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
   private static func choose(_ light: NSColor, _ dark: NSColor) -> Color { Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light }) }

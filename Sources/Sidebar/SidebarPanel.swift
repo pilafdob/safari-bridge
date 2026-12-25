@@ -88,7 +88,7 @@ enum BrowserWindows {
     collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
     contentMinSize = CGSize(width: 300, height: 320); contentMaxSize = CGSize(width: 700, height: 10_000)
     let host = NSHostingView(rootView: SidebarView(model: model).ignoresSafeArea()); host.sizingOptions = []
-    contentView = host
+    contentView = DropView(host, model)
     model.close = { [weak self] in self?.hide() }
     NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
   }
@@ -184,6 +184,12 @@ enum BrowserWindows {
     order(.above, relativeTo: number)
   }
 
+  /// The message box would take a dropped file as its path, so the whole sidebar handles drops instead.
+  @discardableResult override func makeFirstResponder(_ r: NSResponder?) -> Bool {
+    defer { if let t = firstResponder as? NSTextView { DispatchQueue.main.async { t.unregisterDraggedTypes() } } }
+    return super.makeFirstResponder(r)
+  }
+
   func windowDidEndLiveResize(_ notification: Notification) { last = nil; follow() }
 
   /// Return sends, Shift-Return starts a new line.
@@ -194,13 +200,21 @@ enum BrowserWindows {
 
   /// The app has no Edit menu, so the usual editing keys are passed on here.
   override func performKeyEquivalent(with e: NSEvent) -> Bool {
-    if super.performKeyEquivalent(with: e) { return true }
     let flags = e.modifierFlags.intersection([.command, .shift, .option, .control])
+    if flags == .command, e.charactersIgnoringModifiers == "v", paste(.general) { return true }
+    if super.performKeyEquivalent(with: e) { return true }
     if flags == .command, e.charactersIgnoringModifiers == "." { model.stop(); return true }
     let edits: [String: Selector] = ["x": #selector(NSText.cut(_:)), "c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "a": #selector(NSResponder.selectAll(_:)), "z": Selector(("undo:"))]
     if flags == .command, let action = edits[e.charactersIgnoringModifiers ?? ""] { return NSApp.sendAction(action, to: nil, from: self) }
     if flags == [.command, .shift], e.charactersIgnoringModifiers?.lowercased() == "z" { return NSApp.sendAction(Selector(("redo:")), to: nil, from: self) }
     return false
+  }
+  /// Files and pictures are attached. Text is left to the message box, also when it comes with a picture of itself.
+  func paste(_ p: NSPasteboard) -> Bool {
+    let files = Pasted.files(p)
+    if !files.isEmpty { model.attach(files); return true }
+    guard p.string(forType: .string) == nil, let d = Pasted.picture(p) else { return false }
+    model.attach(picture: d); return true
   }
   override func cancelOperation(_ sender: Any?) { model.stop() }
 

@@ -1,9 +1,11 @@
 #!/bin/zsh
+# Usage: scripts/check-the-checks.sh [part of a name]
 # Proves the checks notice when a protection is removed. Works on throwaway copies, never on the project itself.
-set -uo pipefail
+set -uo pipefail; only=${1:-}
 cd "${0:a:h}/.."; [[ -x build/harness ]] || scripts/check.sh > /dev/null
 tmp=$(mktemp -d); trap 'rm -rf $tmp' EXIT; pids=(); n=0
 break_it() { # name, test filter, file, exact text, replacement
+  [[ $1 == *$only* ]] || return 0
   local d=$tmp/$n; n=$((n+1)); mkdir $d; cp -R Extension Tests $d/
   python3 -I -c 'import sys
 p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not found once"; open(p,"w").write(s.replace(a,b))' "$d/$3" "$4" "$5" || { echo "BROKEN TEST: $1"; echo 1 > $d/missed; return; }
@@ -16,7 +18,7 @@ break_it "a page Safari hides counts as an empty tab" "open tabs in the sidebar"
 break_it "closing the sidebar leaves tabs open in the extension" "open tabs in the sidebar" Extension/background.js 'async drop({ id }) { allowed.delete(id); }' 'async drop({ id }) {}'
 break_it "expired commands still run" "late" Extension/background.js ' || Date.now() > m.expires' ''
 break_it "repeated commands run twice" "late" Extension/background.js 'handled.has(m.id) || ' ''
-break_it "settings page may share any tab" "settings page" Extension/background.js 'async function fromSettings({ type, url, rule, on }) {' 'async function fromSettings({ type, url, rule, on, tabId }) { if (tabId) clicked = tabId;'
+break_it "settings page may share any tab" "settings page" Extension/background.js 'async function fromSettings({ type, url, rule, on, who }) {' 'async function fromSettings({ type, url, rule, on, who, tabId }) { if (tabId) clicked = tabId;'
 break_it "Claude's tabs start on an extension page" "read a page" Extension/background.js 'const w = await browser.windows.create({ url: "about:blank" });' 'const w = await browser.windows.create({ url: settingsPage });'
 break_it "page code runs in the page's own world" "hostile" Extension/background.js '{ target, func: callPage' '{ target, world: "MAIN", func: callPage'
 break_it "the browser's hidden field parts are read" "secret" Extension/page.js 'hosts.has(el.localName) || el.localName.includes("-") ?' 'true ?'
@@ -35,6 +37,7 @@ for p in $pids; do wait $p; done; pids=()
 
 # These change Swift code, so each copy is built first.
 break_swift() { # name, how to test it (harness filter, or "connection"), file, exact text, replacement
+  [[ $1 == *$only* ]] || return 0
   local d=$tmp/$n; n=$((n+1)); mkdir -p $d/build; cp -R Extension Tests Sources $d/
   python3 -I -c 'import sys
 p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not found once"; open(p,"w").write(s.replace(a,b))' "$d/$3" "$4" "$5" || { echo "BROKEN TEST: $1"; touch $d/missed; return; }
@@ -54,6 +57,8 @@ break_swift "the sidebar shows more of sites that need asking" "open tabs in the
 break_swift "old profile keeps its tabs" "switching" $B '    run = new
     tabs = [:]' '    run = new'
 W=Sources/BridgeCore/WindowTools.swift
+break_swift "other clients can look in attached folders" "uploads" Sources/BridgeCore/DeveloperTools.swift 'guard Caller.isSidebar else' 'guard true else'
+break_swift "other clients can use the sidebar's attachments" "uploads" Sources/BridgeCore/DeveloperTools.swift 'guard Caller.isSidebar, name' 'guard name'
 break_swift "other clients see the user's windows" "windows" $W 'guard Caller.isSidebar || (!ids.isEmpty' 'guard true || (!ids.isEmpty'
 break_swift "Claude may close the user's window" "windows" $W 'guard !w.tabs.isEmpty, w.tabs.allSatisfy({ tabs[$0]?.shared == false }) else' 'guard true else'
 for p in $pids; do wait $p; done; pids=()
@@ -65,7 +70,7 @@ break_swift "code runs without asking" "javascript" $B 'special == nil || (speci
 break_swift "code can step outside its function" "javascript" $D 'guard reason.isEmpty else' 'guard true || reason.isEmpty else'
 break_swift "one yes covers all uploads" "uploads" $D 'mayRemember: false' 'mayRemember: true'
 for p in $pids; do wait $p; done; pids=()
-break_swift "hidden files can be uploaded" "uploads" $D 'if parts.contains(where: { $0.hasPrefix(".") })' 'if false'
+break_swift "hidden files can be uploaded" "uploads" Sources/BridgeCore/PrivatePath.swift 'if parts.contains(where: { $0.hasPrefix(".") })' 'if false'
 break_swift "a file may be swapped after the yes" "uploads" $D 'let now = try check(file.path)' 'let now = file'
 break_swift "code may lead to a blocked site" "javascript" $D 'let moved = try await whereabouts(id, from: url, approved: site)' 'let moved = ""'
 for p in $pids; do wait $p; done; pids=()
@@ -73,8 +78,9 @@ break_swift "any signature with the right name is accepted" connection Sources/B
 break_swift "any program from the team is accepted" connection Sources/BridgeCore/Trust.swift ' and identifier \"\(base).\(role.rawValue)\"' ''
 break_swift "helper doesn't check the app" connection Sources/BridgeCore/Wire.swift 'trust.role(of: c.fd) == .app else' 'true else'
 # The updater is tested with real signed apps. The build is shared, and only the test program is made anew.
-[[ -d build/public.noindex ]] || scripts/build.sh public > /dev/null
+[[ -d build/public.noindex ]] || scripts/build.sh > /dev/null
 break_update() { # name, exact text, replacement
+  [[ $1 == *$only* ]] || return 0
   local d=$tmp/$n; n=$((n+1)); mkdir -p $d/build; ditto build/public.noindex $d/build/public.noindex; cp -R Extension Tests Sources scripts $d/
   python3 -I -c 'import sys
 p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not found once"; open(p,"w").write(s.replace(a,b))' "$d/Sources/BridgeCore/Updater.swift" "$2" "$3" || { echo "BROKEN TEST: $1"; touch $d/missed; return; }
@@ -87,13 +93,30 @@ break_update "an update may be another version than it says" 'info?["CFBundleSho
 for p in $pids; do wait $p; done; pids=()
 # The sidebar has its own test program.
 break_sidebar() { # name, file, exact text, replacement
+  [[ $1 == *$only* ]] || return 0
   local d=$tmp/$n; n=$((n+1)); mkdir -p $d; cp -R Extension Tests Sources $d/
   python3 -I -c 'import sys
 p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not found once"; open(p,"w").write(s.replace(a,b))' "$d/Sources/Sidebar/$2" "$3" "$4" || { echo "BROKEN TEST: $1"; touch $d/missed; return; }
-  ( cd $d; if Tests/sidebar/run.sh > log 2>&1; then echo "MISSED: $1"; touch missed; elif grep -q "FAIL" log; then echo "caught: $1"; else echo "BROKEN TEST: $1"; touch missed; fi ) & pids+=($!)
+  ( cd $d; if NO_SKILL=1 Tests/sidebar/run.sh > log 2>&1; then echo "MISSED: $1"; touch missed; elif grep -q "FAIL" log; then echo "caught: $1"; else echo "BROKEN TEST: $1"; touch missed; fi ) & pids+=($!)
 }
 break_sidebar "the sidebar allows tools that aren't ours" SidebarModel.swift 'guard Step.name(tool) != nil else' 'guard true else'
-break_sidebar "the sidebar allows calls after Stop" SidebarModel.swift 'guard state == .working, !isStopped() else { claude' 'guard true else { claude'
+break_sidebar "the sidebar allows calls after Stop" SidebarModel.swift 'guard state == .working, !isStopped() else { process?' 'guard true else { process?'
 break_sidebar "page text may be long enough to reach the disk" Step.swift 'input["max_chars"] = min(' 'input["max_chars"] = max('
+break_sidebar "a file name can start a new line in the prompt" Attachment.swift '.union(.newlines)' ''
+break_sidebar "attached files outlive the chat" SidebarModel.swift 'names = [:]; sent = [:];' 'names = [:];'
+break_sidebar "attached folders outlive the chat" SidebarModel.swift 'folders = [];' ''
+break_sidebar "Claude can read outside an attached folder" AttachedFolder.swift 'first(where: { isInside($0, folders) })' 'first'
+break_sidebar "Claude can read hidden files in an attached folder" AttachedFolder.swift 'if let why = PrivatePath.reason(place) { throw Problem(text: "That is' 'if false, let why = PrivatePath.reason(place) { throw Problem(text: "That is'
+break_sidebar "the whole home folder can be attached" AttachedFolder.swift '"/System", home]' '"/System", home.map { $0 + "x" }]'
+for p in $pids; do wait $p; done; pids=()
+break_sidebar "Codex may run its own commands" Codex.swift 'default: foreign(type ?? "")' 'default: break'
+break_sidebar "Codex may let someone else approve" Codex.swift '"approvalsReviewer": "user"' '"approvalsReviewer": "auto_review"'
+break_sidebar "other servers stay on in Codex" Codex.swift '($0, ["enabled": false])' '($0, ["enabled": true])'
+break_sidebar "Codex uses the user's own Codex folder" Codex.swift '["CODEX_HOME": home.path]' '[:]'
+break_sidebar "the user's Codex instructions come along" Codex.swift 'for name in ["auth.json",' 'for name in ["AGENTS.md", "auth.json",'
+break_sidebar "an ended Codex chat signs the next one out" Codex.swift 'if $0[home] == owner { clear(home) }' '_ = $0; clear(home)'
+break_sidebar "the skill check waits for Codex's online catalogue" Skill.swift 'place == .codex ? ["--marketplace", "cablespan"] : []' '[]'
+break_sidebar "Codex's answer about who approves isn't read" Codex.swift 'guard r["approvalsReviewer"] as? String == "user", ' 'guard '
+break_sidebar "any program may stand in for Codex" AssistantProcess.swift ' and identifier \"\(identifier)\" and certificate leaf[subject.OU] = \"\(team)\"' ''
 for p in $pids; do wait $p; done
 [[ -z $(find $tmp -name missed) ]] && echo "ALL CAUGHT" || { echo "SOME MISSED"; exit 1; }

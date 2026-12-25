@@ -4,6 +4,10 @@ import Synchronization
 // MCP server over stdin and stdout. Passes tool calls to the Safari Bridge app, which decides everything.
 
 let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
+/// Only decides which tools are listed. The app finds out for itself who is calling.
+let isSidebar = CommandLine.arguments.contains("--sidebar")
+/// Codex and ChatGPT say who they are when they connect. The user sees that name in questions; it changes nothing else.
+var isCodex = CommandLine.arguments.contains("--codex")
 let output = Mutex(FileHandle.standardOutput)
 /// Calls in progress by request ID. Hanging up cancels the call in the app.
 let running = Mutex<[String: Connection]>([:])
@@ -23,6 +27,25 @@ let appBundle: URL? = {
   for _ in 0..<3 { u.deleteLastPathComponent() }
   return u.pathExtension == "app" ? u : nil
 }()
+
+/// After an update the app no longer trusts this program, because its file was replaced. The new one then takes over
+/// Claude's connection, so the user doesn't have to restart Claude.
+struct Successor {
+  private static let path = Bundle.main.executableURL?.resolvingSymlinksInPath().path
+  private static func file() -> UInt64? { path.flatMap { try? FileManager.default.attributesOfItem(atPath: $0)[.systemFileNumber] as? NSNumber }?.uint64Value }
+  private static let first = file()
+  private let process = Process(), input = Pipe()
+
+  static func remember() { _ = first }
+  /// Nil while this program is still the installed one.
+  init?(isCodex: Bool) {
+    guard let path = Self.path, let now = Self.file(), now != Self.first, FileManager.default.isExecutableFile(atPath: path) else { return nil }
+    process.executableURL = URL(fileURLWithPath: path); process.arguments = CommandLine.arguments.dropFirst().filter { $0 != "--codex" } + (isCodex ? ["--codex"] : []); process.standardInput = input  // output goes straight to Claude
+    guard (try? process.run()) != nil else { return nil }
+  }
+  func pass(_ line: String) { try? input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) }
+  func finish() { try? input.fileHandleForWriting.close(); process.waitUntilExit() }
+}
 
 /// Connects to the app, opening it first if it isn't running.
 func connectToApp() throws -> Connection {
@@ -57,7 +80,12 @@ func callTool(_ request: Data, _ key: String) -> [String: Any] {
   return ["content": [["type": "text", "text": text]] + picture, "isError": isError]
 }
 
+signal(SIGPIPE, SIG_IGN)
+Successor.remember()
+var successor: Successor?
 while let line = readLine() {
+  if successor == nil { successor = Successor(isCodex: isCodex) }
+  if let successor { successor.pass(line); continue }
   if line.allSatisfy(\.isWhitespace) { continue }
   guard let any = try? JSONSerialization.jsonObject(with: Data(line.utf8)) else { fail(NSNull(), -32700, "Not valid JSON."); continue }
   guard let m = any as? [String: Any], let method = m["method"] as? String else {
@@ -72,15 +100,17 @@ while let line = readLine() {
   }
   switch method {
   case "initialize":
+    let client = ((params["clientInfo"] as? [String: Any])?["name"] as? String ?? "").lowercased()
+    if ["codex", "chatgpt", "openai"].contains(where: client.contains) { isCodex = true }
     let asked = params["protocolVersion"] as? String ?? ""
     reply(id, ["protocolVersion": versions.contains(asked) ? asked : versions[0], "capabilities": ["tools": [String: Any]()],
                "serverInfo": ["name": Product.name.lowercased().replacingOccurrences(of: " ", with: "-"), "version": Version.current],
                "instructions": Tools.guide])
   case "ping": reply(id, [:])
-  case "tools/list": reply(id, ["tools": Tools.list])
+  case "tools/list": reply(id, ["tools": isSidebar ? Tools.sidebarList : Tools.list])
   case "tools/call":
-    guard let tool = params["name"] as? String, Tools.list.contains(where: { $0["name"] as? String == tool }) else { fail(id, -32602, "Unknown tool."); continue }
-    guard let request = try? JSONSerialization.data(withJSONObject: ["tool": tool, "args": params["arguments"] as? [String: Any] ?? [:]]),
+    guard let tool = params["name"] as? String, Tools.sidebarList.contains(where: { $0["name"] as? String == tool }) else { fail(id, -32602, "Unknown tool."); continue }
+    guard let request = try? JSONSerialization.data(withJSONObject: ["tool": tool, "client": isCodex ? "codex" : "claude", "args": params["arguments"] as? [String: Any] ?? [:]]),
           let idData = try? JSONSerialization.data(withJSONObject: id, options: .fragmentsAllowed) else { fail(id, -32603, "Couldn't read the request."); continue }
     let k = key(id)
     // Each call waits on its own thread, so several can run at once.
@@ -91,3 +121,4 @@ while let line = readLine() {
   default: fail(id, -32601, "Unknown method.")
   }
 }
+successor?.finish()

@@ -124,7 +124,23 @@ import WebKit
     beforeAnswer = { try? FileManager.default.removeItem(at: sub); try? FileManager.default.createSymbolicLink(at: sub, withDestinationURL: dir.appendingPathComponent("library/x")) }
     r = await up(field, [swapped]); check(r.isError, "refuses a folder swapped for a link meanwhile", r.text)
     check(!logs.contains { "\($0)".contains("photo") }, "file names aren't logged")
-    beforeAnswer = {}; let w = await click(id, "choose photo"); check(w.isError && w.text.contains("file_upload"), "a click points to file_upload", w.text)
+    // Files attached to the sidebar's chat, and pages that take drops.
+    beforeAnswer = {}; s.attachment = { $0 == "attachment:1" ? ("shot.png", Data("pasted".utf8)) : nil }
+    func side(_ r: String, _ p: String) async -> ToolResult { await Caller.$isSidebar.withValue(true) { await up(r, [p]) } }
+    var asks = questions.count
+    s.folder = { a in (text: "in \(a["path"] ?? "")", image: nil, logged: "read file") }
+    r = await s.call("attached_folder", ["path": "x"]); check(r.isError, "other clients can't look in attached folders", r.text)
+    r = await Caller.$isSidebar.withValue(true) { await s.call("attached_folder", ["path": "x"]) }; check(!r.isError && r.text == "in x", "the sidebar can", r.text)
+    s.policy.stopped = true; r = await Caller.$isSidebar.withValue(true) { await s.call("attached_folder", ["path": "x"]) }; check(r.isError, "but not after Stop", r.text); s.policy.stopped = false
+    r = await up(field, ["attachment:1"]); check(r.isError && questions.count == asks, "other clients can't use the sidebar's attachments", r.text)
+    r = await side(field, "attachment:2"); check(r.isError && questions.count == asks, "an unknown attachment is refused", r.text)
+    r = await side(field, hidden); check(r.isError && questions.count == asks, "the sidebar gets no hidden files either", r.text)
+    answer = .deny; r = await side(field, "attachment:1"); got = await page(id); check(r.isError && questions.count == asks + 1 && questions.last?.special?.detail.contains("shot.png") == true && !got.contains("shot.png"), "an attachment needs a yes too", r.text + got)
+    answer = .once; asks = questions.count; r = await side(field, "attachment:1"); got = await page(id); check(!r.isError && got.contains("shot.png|image/png|6|pasted") && questions.count == asks + 1, "uploads an attachment", r.text + got)
+    let zone = await ref(id, "drop zone"), plain = await ref(id, "plain")
+    r = await side(zone, "attachment:1"); got = await page(id); check(!r.isError && got.contains("dropped shot.png|6"), "drops a file on an area that takes it", r.text + got)
+    r = await up(plain, [two]); check(r.isError && r.text.contains("doesn't take dropped files"), "but not on just anything", r.text)
+    let w = await click(id, "choose photo"); check(w.isError && w.text.contains("file_upload"), "a click points to file_upload", w.text)
   }
 
   func console() async throws {
@@ -457,13 +473,23 @@ import WebKit
     let id = await newTab(); _ = await call("navigate", ["tabId": id, "url": a("/article")])
     let v = try await popupPage()
     let log = try await text(v, "document.getElementById('log').textContent")
-    check(log.contains("127.0.0.1") && log.contains("navigate") && !log.contains("Walrus"), "shows the activity log", log)
+    check(log.contains("127.0.0.1") && log.contains("Open a page") && !log.contains("Walrus"), "shows the activity log", log)
     _ = try await v.evaluateJavaScript("document.getElementById('site').value = 'https://Bank.example/x?y'; document.getElementById('add').requestSubmit(); 0")
     try await until("block saved") { self.s.policy.settings.siteRules["bank.example"] == .block }
     _ = try await v.evaluateJavaScript("document.getElementById('askNewSites').click(); 0")
     try await until("ask on new sites saved") { self.s.policy.settings.askNewSites }
     _ = try await v.evaluateJavaScript("document.querySelector('#rules button').click(); 0")
     try await until("rule removed") { self.s.policy.settings.siteRules.isEmpty }
+    _ = try await v.evaluateJavaScript("document.querySelector('[name=assistant][value=codex]').click(); 0")
+    try await until("the choice of Codex saved") { self.s.policy.settings.assistant == .codex }
+    try await Task.sleep(for: .milliseconds(300)); let shown = try await text(v, "document.getElementById('headline').textContent + document.querySelector('[name=assistant]:checked').value"); check(shown == "Codex can work in this profilecodex", "and shown", shown)
+    s.policy.settings.siteRules["127.0.0.1"] = .ask; var askers: [String] = []; let usual = s.approve; s.approve = { askers.append($0.who); return .deny }
+    _ = await call("navigate", ["tabId": id, "url": a("/form")]); _ = await Caller.$isSidebar.withValue(true) { await call("navigate", ["tabId": id, "url": a("/form")]) }
+    _ = await Caller.$client.withValue("codex") { await call("navigate", ["tabId": id, "url": a("/form")]) }; _ = await Caller.$client.withValue("Your bank") { await call("navigate", ["tabId": id, "url": a("/form")]) }
+    check(askers == ["Claude", "Codex", "Codex", "Claude"], "a question names who asks", "\(askers)"); s.approve = usual; s.policy.settings.siteRules = [:]; s.policy.settings.assistant = .claude
+    var asked: [String] = []; s.skills = { ["claude": ["kind": "old", "version": "0.1.0"], "codex": ["kind": "none"]] }; s.changeSkill = { asked.append("\($0) \($1)") }
+    _ = try await v.callAsyncJavaScript("await act('show'); for (const b of document.querySelectorAll('#skills button')) { b.click(); await new Promise((r) => setTimeout(r, 150)); }", contentWorld: .page)
+    try await Task.sleep(for: .milliseconds(300)); check(asked == ["claude true", "claude false", "codex true"], "the skill can be updated, removed and installed", "\(asked)")
     _ = try await v.evaluateJavaScript("document.getElementById('clearLog').click(); 0")
     try await until("log cleared") { self.logs.isEmpty }
     let list = await call("tabs_context"); check(!list.text.contains("settings"), "Claude can't see the settings page", list.text)

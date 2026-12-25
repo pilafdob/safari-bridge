@@ -1,11 +1,11 @@
 import AppKit
 
-/// The whole chain on the test site: sidebar on screen, the user's Claude Code, the real helper and app, real Safari.
+/// The whole chain on the test site: sidebar on screen, the user's Claude Code or Codex, the real helper and app, real Safari.
 /// Opens a tab in Claude's window and closes it again. Doesn't take the keyboard.
-@MainActor func real(_ helper: String, _ site: String, _ pictures: String) async {
+@MainActor func real(_ helper: String, _ site: String, _ pictures: String, _ who: Assistant) async {
   let suite = "org.safaribridge.test.\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!, folder = temporary()
-  defaults.set("haiku", forKey: "sidebarModel")
-  let model = SidebarModel(find: { try ClaudeCode.find(bridge: [helper]) }, folder: folder, defaults: defaults)
+  defaults.set("haiku", forKey: "sidebarModel"); defaults.set("gpt-6-luna", forKey: "sidebarModel.codex")
+  let model = SidebarModel(who, find: { who in who == .claude ? try ClaudeCode.find(bridge: [helper]) as any AssistantProgram : try Codex.find(bridge: [helper]) }, folder: folder, defaults: defaults)
   model.logo = NSImage(contentsOfFile: "Extension/logo.png"); model.openSettings = {}
   let panel = SidebarPanel(model)
   defer { panel.orderOut(nil); model.shutDown(); try? FileManager.default.removeItem(at: folder); defaults.removePersistentDomain(forName: suite) }
@@ -24,7 +24,7 @@ import AppKit
     check("so the sidebar stays hidden", !panel.isVisible); model.prepare()
   }
   check("it doesn't make our app active", !NSApp.isActive)
-  check("Claude Code starts", await until(20) { model.models.count > 1 }, model.notices); await picture("real-welcome")
+  check("\(who.program) starts", await until(20) { model.models.count > 1 }, model.notices); await picture("real-welcome")
 
   model.ask("Open a new tab and go to \(site)/form. Set Full name to Ana Horvat, choose Croatia as the country and click Next. Then take a screenshot and tell me in one sentence which step the form is on.")
   check("asks before opening the site", await until(40) { model.answerable }, model.items)
@@ -40,6 +40,6 @@ import AppKit
   check("a wait is running", await until(30) { model.steps.last?.title == "Wait" && model.steps.last?.state == .running }, model.steps.last as Any)
   try? await Task.sleep(for: .milliseconds(500)); let t = Date(); model.stop()
   check("Stop ends it", await until(6) { model.state == .idle } && !model.notices.contains("in time"), model.notices); print("    Stop took \(String(format: "%.2f", -t.timeIntervalSinceNow)) s"); await picture("real-stopped")
-  model.ask("Close every tab that tabs_context lists."); _ = await until(30) { model.state == .idle }
+  model.ask("Close the tab you opened, and no other."); _ = await until(30) { model.state == .idle }
   check("closes its tab", model.steps.last?.title == "Close a tab" && model.steps.last?.state == .done, model.steps.last as Any)
 }

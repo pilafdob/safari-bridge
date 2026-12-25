@@ -1,33 +1,29 @@
 # Versions, updates and releases
 
-## Two versions, one app
+## One version
 
-| | Public | Personal |
-|---|---|---|
-| Name | Cablespan | Cablespan |
-| Logo in toolbar and sidebar | the bridge | `personal/logo.png`, never committed |
-| Logo in Safari's settings, app icon | the bridge | the bridge |
-| Sidebar look | grey accent, system font | clay, serif answers |
-| Build | `scripts/build.sh public` | `scripts/build.sh personal` |
+There is one build, with the bridge logo everywhere. The user's private version with the Claude logo was dropped on 2026-12-25 at their request.
 
-"Safari Bridge" was the working name. It lives on in the repository, file names and identifiers (`org.safaribridge.app`). Changing the identifier would lose everyone's settings.
+"Safari Bridge" was the working name. It lives on in file names and identifiers (`org.safaribridge.app`). Changing the identifier would lose everyone's settings.
 
 ## Updates
 
-The app asks GitHub for the newest release once a day (can be turned off in settings) and on **Check for updates**. It installs only when the user clicks.
+The app asks GitHub for the newest release once a day (can be turned off in settings) and on **Check for updates**. It installs only when the user clicks **Install and Restart** in the update window, which shows the release's notes first.
 
-1. It asks `api.github.com` without signing in. While the repository is private that gives a 404, and only a personal copy then tries the user's own `gh` program.
+1. It asks `api.github.com` without signing in.
 2. The download has to be signed by the same team with the app's identifier, be the version it claims, and be newer. Otherwise nothing changes.
-3. A personal copy puts its logo back and signs the result again with the user's Apple Development certificate, so the Claude logo is never uploaded.
-4. The two copies are swapped in one step and the app restarts. That clears the sidebar's chat.
+3. The two copies are swapped in one step and the app restarts. That clears the sidebar's chat. Claude sessions that are open keep working: their helper notices that its file was replaced and hands over to the new one (from 0.2.0; sessions opened with 0.1.0 need a restart of Claude).
+4. The new version says what changed (`Version.news`) and, if the user left that box ticked, updates the skill.
 
-This is the app's only own network request. It sends nothing about the user beyond what any web request shows. `Tests/update.sh` checks steps 2 and 3. **Not tested yet: a real GitHub release.**
+**The skill.** The app carries a copy of `plugin/` in `Contents/Resources/Skill`, and installs it from there into the user's Claude Code or Codex (`Skill.swift`). The user does that in the settings, where it can also be removed. The programs' own commands do the work (`plugin marketplace add`, `plugin install` or `plugin add`), after checking their makers' signatures. ChatGPT's app and Codex share `~/.codex`, so one install covers both. Ask Codex only about our own marketplace: its whole plugin list also asks OpenAI's online catalogue, which hung for minutes in a real account (0.177.4). `build/sidebar-test skill-install` does for real what the settings page's buttons do. The update window offers to update every place where the skill is older; without a yes it only offers a button. Claude's desktop chat needs nothing: its instructions are in the helper (`Tools.guide`). Keep the plugin's version equal to the app's; `scripts/check.sh` checks that.
+
+This is the app's only own network request. It sends nothing about the user beyond what any web request shows. `Tests/update.sh` checks step 2. **Not tested yet: a real GitHub release.**
 
 ## Publish a release
 
-1. Raise `Version.current` in `Sources/BridgeCore/Version.swift` and `version` in `plugin/.claude-plugin/plugin.json`.
+1. Raise `Version.current` and rewrite `Version.news` in `Sources/BridgeCore/Version.swift`, describe the version in `CHANGELOG.md` (it becomes the release's notes), and raise `version` in `plugin/.claude-plugin/plugin.json`.
 2. Run `scripts/check.sh`, commit and push.
-3. `scripts/release.sh --publish` builds the public version, refuses one with a personal logo, and creates the release.
+3. `scripts/release.sh --publish` builds the app, checks its logo and creates the release.
 
 ## The GitHub page
 
@@ -41,7 +37,7 @@ Redraw the pictures after changing the sidebar: `Tests/sidebar/run.sh && swift s
 
 ### Website and posts
 
-The website is `site/`, and its design notes are in `website.md`. Once the repository is public: Settings > Pages > Source: GitHub Actions, then run the "Website" workflow by hand. Put https://pilafdob.github.io/safari-bridge/ in the repository's Website field. Update the site's version and install steps when the first download exists, and only then post what is in `site/social/`.
+The website is `site/`, and its design notes are in `website.md`. Once the repository is public: Settings > Pages > Source: GitHub Actions, then run the "Website" workflow by hand. Put https://pilafdob.github.io/cablespan/ in the repository's Website field. Update the site's version and install steps when the first download exists, and only then post what is in `site/social/`.
 
 ## Before going public
 

@@ -9,7 +9,7 @@ extension BridgeService {
 
   // MARK: Page JavaScript
 
-  static let scriptWarning = "This code runs as part of the page. It can read and do anything there with your login, including password fields that are normally hidden from Claude."
+  static let scriptWarning = "This code runs as part of the page. It can read and do anything there with your login, including password fields that are normally hidden."
 
   func javascript(_ id: Int, _ args: [String: Any]) async throws -> String {
     guard args["action"] == nil || args["action"] as? String == "javascript_exec" else { throw Failure("action is \"javascript_exec\".") }
@@ -30,12 +30,12 @@ extension BridgeService {
   func upload(_ id: Int, _ args: [String: Any]) async throws -> String {
     let ref = try ref(args, "ref")
     guard let paths = args["paths"] as? [String], (1...20).contains(paths.count) else { throw Failure("paths must list 1 to 20 files.") }
-    let files = try paths.map(Upload.check)
+    let files = try paths.map { try attachedFile($0) ?? .onDisk(Upload.check($0)) }
     let (url, _) = try await tabInfo(id)
     guard let url else { throw Failure("Tab \(id) is empty. Use navigate first.") }
     let many = files.count == 1 ? "a file" : "\(files.count) files"
     _ = try await authorize(url, "file_upload", "give this site \(many) from your Mac",
-                            special: Special(warning: "The site can keep whatever it receives.", detail: files.map(\.path).joined(separator: "\n"), mayRemember: false))
+                            special: Special(warning: "The site can keep whatever it receives.", detail: files.map(\.shown).joined(separator: "\n"), mayRemember: false))
     // Read only now, so nothing is opened unless the user agreed.
     let contents = try await Task.detached { try Upload.read(files) }.value
     let p = try await allowedPages(id, "file_upload", "read this page")
@@ -43,6 +43,25 @@ extension BridgeService {
     // An embedded page from another site isn't what the user was asked about.
     let same = p.allowed.filter { $0.value == Self.origin(url) }
     return try await act(id, Pages(url: p.url, site: p.site, allowed: same, leftOut: 0), "files", ["ref": ref, "files": contents])
+  }
+
+  /// A file the user attached to the sidebar's chat. Other Claude clients can't name one.
+  private func attachedFile(_ name: String) throws -> Upload.Source? {
+    guard Caller.isSidebar, name.hasPrefix("attachment:") else { return nil }
+    guard let f = attachment(name) else { throw Failure("There is no \(name.debugDescription) in this chat.") }
+    return .attached(name: f.name, f.data)
+  }
+
+  // MARK: Attached folder
+
+  /// Reads in a folder the user attached to the sidebar's chat. Needs no Safari tab, but Stop holds here too.
+  func attachedFolder(_ args: [String: Any]) async throws -> ToolResult {
+    try refuseIfStopped()
+    guard Caller.isSidebar else { throw Failure("Only \(Product.name)'s sidebar has attached folders.") }
+    let r = try await folder(args)
+    try refuseIfStopped()
+    record("", r.logged, "done")
+    return ToolResult(text: r.text, image: r.image?.base64EncodedString())
   }
 
   // MARK: Console and network
@@ -122,23 +141,30 @@ enum Script {
 enum Upload {
   static let limit = 10 << 20
 
+  enum Source: Sendable {
+    case onDisk(URL), attached(name: String, Data)
+    /// What the user reads before they say yes.
+    var shown: String { switch self { case .onDisk(let f): f.path; case .attached(let name, _): "\(name) (attached to the chat)" } }
+  }
+
   static func check(_ path: String) throws -> URL {
     guard path.hasPrefix("/") else { throw BridgeService.Failure("Each path must be a full path, starting with /.") }
     let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
-    // Keys, logins and app data live in hidden folders and in Library. Claude never offers those.
-    // Mac file names ignore case.
-    let parts = file.pathComponents.map { $0.lowercased() }, name = file.path.debugDescription
-    if parts.contains(where: { $0.hasPrefix(".") }) { throw BridgeService.Failure("\(name) is hidden, or in a hidden folder. Claude never uploads those. Ask the user to do it.") }
-    if let i = parts.firstIndex(of: "library"), !["mobile documents", "cloudstorage"].contains(parts.dropFirst(i + 1).first) { throw BridgeService.Failure("\(name) is in a Library folder. Claude never uploads those. Ask the user to do it.") }
-    if file.path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) }) { throw BridgeService.Failure("That file name has characters that can't be shown to the user.") }
+    if let why = PrivatePath.reason(file.path) { throw BridgeService.Failure("\(file.path.debugDescription) is \(why). Claude never uploads those. Ask the user to do it.") }
+    if PrivatePath.isMisleading(file.path) { throw BridgeService.Failure("That file name has characters that can't be shown to the user.") }
     var folder: ObjCBool = false
     guard FileManager.default.fileExists(atPath: file.path, isDirectory: &folder), !folder.boolValue else { throw BridgeService.Failure("There is no such file: \(file.path)") }
     return file
   }
 
-  static func read(_ files: [URL]) throws -> [[String: String]] {
+  static func read(_ files: [Source]) throws -> [[String: String]] {
     var left = limit
-    return try files.map { file in
+    return try files.map { source in
+      guard case .onDisk(let file) = source else {
+        guard case .attached(let name, let data) = source, data.count <= left else { throw BridgeService.Failure("The files are larger than 10 MB together.") }
+        left -= data.count
+        return ["name": name, "type": UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType ?? "application/octet-stream", "data": data.base64EncodedString()]
+      }
       // The path may have been swapped for a link since the user saw it.
       let now = try check(file.path)
       let info = try? now.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])

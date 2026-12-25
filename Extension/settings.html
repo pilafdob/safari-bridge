@@ -1,42 +1,74 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><title>Settings</title>
-<style>
-body{font:15px/1.5 -apple-system,system-ui;max-width:42em;margin:0 auto;padding:2em 1em}
-h1{font-size:1.5em;display:flex;align-items:center;gap:12px}h2{font-size:1.1em;margin:2em 0 .5em}p{margin:.5em 0}
-button,select,input{font:inherit;min-height:28px}form{display:flex;gap:8px;flex-wrap:wrap}input[type=text]{flex:1;min-width:12em}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid #8884;overflow-wrap:anywhere}
-.now{border:1px solid #8886;border-radius:10px;padding:8px 16px}#status{font-weight:600}#stop{color:#c00}@media(prefers-color-scheme:dark){#stop{color:#ff6b6b}}.quiet{opacity:.7}[hidden]{display:none!important}
-</style>
-<h1><img src="icon.png" alt="" width="36" height="36"> <span><span class="name"></span> settings</span></h1>
+<html lang="en">
+<meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width">
+<title>Settings</title>
+<link rel="stylesheet" href="settings.css">
+<header><img src="logo.png" alt="" width="40" height="40"><h1><span class="name"></span> settings</h1></header>
 <p id="problem" role="alert" hidden></p>
 <main id="main" hidden>
-<section class="now">
-<p id="status" role="status"></p>
-<p id="access" hidden>Safari doesn't let <span class="name"></span> work on every website yet. <button id="allowSites">Allow websites…</button></p>
-<p><button id="useProfile" hidden>Let Claude work in this profile</button> <button id="stop" hidden>Stop Claude</button><button id="resume" hidden>Let Claude continue</button></p>
-<p id="tab" hidden><span class="quiet">You came from</span> <b id="host"></b> <button id="share">Share that tab with Claude</button><button id="unshare">Stop sharing that tab</button></p>
-</section>
-<h2>Sites</h2>
-<p><label><input type="checkbox" id="askNewSites"> Ask me before Claude uses a site for the first time</label></p>
-<p class="quiet">A rule also covers the site's subdomains. A block always wins.</p>
-<form id="add"><input type="text" id="site" aria-label="Site" placeholder="example.com" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-  <select id="newRule" aria-label="Rule"><option value="block">Block</option><option value="ask">Ask</option><option value="allow">Allow</option></select><button>Add</button></form>
-<table><tbody id="rules"></tbody></table>
-<p id="noRules" class="quiet">No site rules yet.</p>
-<div id="scripts" hidden><h2>Code</h2>
-<p class="quiet">On these sites Claude may run its own code without asking. That code can see everything on the page, password fields included.</p>
-<table><tbody id="scriptSites"></tbody></table></div>
-<h2>Activity</h2>
-<p class="quiet">Time, site and action only. Page content and full addresses are never saved.</p>
-<p><button id="clearLog">Clear activity</button></p>
-<table><tbody id="log"></tbody></table>
-<p id="noLog" class="quiet">Nothing yet.</p>
-<div id="updates"><h2>Updates</h2>
-<p>Version <span id="version"></span>. <span id="updateStatus" role="status"></span></p>
-<p><button id="checkUpdate">Check for updates</button><button id="installUpdate">Update and restart <span class="name"></span></button></p>
-<p><label><input type="checkbox" id="autoUpdate"> Look for updates once a day</label></p>
-<p class="quiet">This asks GitHub for the newest version number and sends nothing about you. Nothing is installed until you click.</p></div>
-<p class="quiet"><small><span class="name"></span> is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.</small></p>
+  <div class="now" id="now">
+    <!-- The bridge to Safari. Its deck lifts when nothing can work here. -->
+    <svg viewBox="0 0 720 150" aria-hidden="true" focusable="false">
+      <path class="water" d="M0 141 H720"/>
+      <path class="hanger" d="M40 92.6 V106 M75 76.9 V106 M107 54.8 V106 M173 53.3 V106 M206 77.6 V106 M239 92.0 V106 M481 92.0 V106 M514 77.6 V106 M547 53.3 V106 M613 54.8 V106 M645 76.9 V106 M680 92.6 V106"/>
+      <path class="cable" d="M0 104 Q100 82 140 16 Q200 98 285 99 M720 104 Q620 82 580 16 Q520 98 435 99"/>
+      <path class="deck" d="M0 110 H282 M438 110 H720"/>
+      <path class="deck leaf left" d="M282 110 H360"/><path class="deck leaf right" d="M438 110 H360"/>
+      <path class="tower" d="M140 14 V141 M580 14 V141"/>
+      <path class="tower" d="M282 104 V141 M438 104 V141"/>
+    </svg>
+    <div class="ends" aria-hidden="true"><span class="who"></span><span>Safari</span></div>
+    <div class="say">
+      <div role="status"><h2 id="headline"></h2><p id="status"></p></div>
+      <div class="buttons"><button id="useProfile" class="main" hidden>Let <span class="who"></span> work in this profile</button><button id="stop" class="stop" hidden>Stop <span class="who"></span></button><button id="resume" class="main" hidden>Let <span class="who"></span> continue</button></div>
+    </div>
+    <div id="access" class="also" hidden><p>Safari doesn't let <span class="name"></span> work on every website yet.</p><button id="allowSites">Allow websites…</button></div>
+    <div id="tab" class="also" hidden><p>You came from <b id="host"></b></p><button id="share">Share that tab</button><button id="unshare">Stop sharing that tab</button></div>
+  </div>
+
+  <section aria-labelledby="h-sidebar">
+    <div class="about"><h2 id="h-sidebar">Sidebar</h2><p>What you write, and the pages and files it reads, go to the company behind it. Changing this starts a new chat.</p></div>
+    <div class="box" role="radiogroup" aria-label="Who answers in the sidebar">
+      <label class="row"><input type="radio" name="assistant" value="claude"><span>Claude <span class="quiet">uses Claude Code on this Mac and your Anthropic account</span></span></label>
+      <label class="row"><input type="radio" name="assistant" value="codex"><span>Codex <span class="quiet">uses Codex on this Mac and your OpenAI account</span></span></label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-sites">
+    <div class="about"><h2 id="h-sites">Sites</h2><p>A rule also covers the site's subdomains. A block always wins.</p></div>
+    <div class="box">
+      <label class="row"><span>Ask me before <span class="who"></span> uses a site for the first time</span><input type="checkbox" switch id="askNewSites"></label>
+      <ul id="rules"></ul>
+      <p id="noRules" class="row quiet">No site has a rule of its own.</p>
+      <form id="add" class="row"><input type="text" id="site" aria-label="Site" placeholder="example.com" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        <select id="newRule" aria-label="Rule"><option value="block">Block</option><option value="ask">Ask</option><option value="allow">Allow</option></select><button>Add</button></form>
+    </div>
+  </section>
+
+  <section id="scripts" aria-labelledby="h-code" hidden>
+    <div class="about"><h2 id="h-code">Code</h2><p>On these sites <span class="who"></span> may run its own code without asking. That code can see everything on the page, password fields included.</p></div>
+    <div class="box"><ul id="scriptSites"></ul></div>
+  </section>
+
+  <section aria-labelledby="h-skill">
+    <div class="about"><h2 id="h-skill">Skill</h2><p>Lets your other AI apps use Safari through <span class="name"></span>, and explains how. The same rules apply there. Restart the app after a change.</p></div>
+    <div class="box"><ul id="skills" aria-live="polite"></ul></div>
+  </section>
+
+  <section aria-labelledby="h-activity">
+    <div class="about"><h2 id="h-activity">Activity</h2><p>Time, site and action only. Page content and full addresses are never saved.</p><button id="clearLog">Clear activity</button></div>
+    <div class="box"><div id="log"></div><p id="noLog" class="row quiet">Nothing yet. What <span class="who"></span> does in Safari shows up here.</p><button id="moreLog" class="row more" hidden>Show everything</button></div>
+  </section>
+
+  <section id="updates" aria-labelledby="h-updates">
+    <div class="about"><h2 id="h-updates">Updates</h2><p>Looking asks GitHub for the newest version number and sends nothing about you. You choose when to install.</p></div>
+    <div class="box">
+      <div class="row"><span><b><span class="name"></span> <span id="version"></span></b> <span id="updateStatus" role="status" class="quiet"></span></span><button id="checkUpdate">Check for updates</button><button id="installUpdate" class="main">See the update…</button></div>
+      <label class="row"><span>Look for updates once a day</span><input type="checkbox" switch id="autoUpdate"></label>
+    </div>
+  </section>
+
+  <footer><span class="name"></span> is an independent project. It isn't made, approved or supported by Anthropic, OpenAI or Apple. Claude is a trademark of Anthropic. Codex is a product of OpenAI. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.</footer>
 </main>
 <script src="settings.js"></script>
 </html>

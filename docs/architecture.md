@@ -10,7 +10,7 @@ One app holds everything: `Cablespan.app` contains the extension (`Contents/Plug
 | Where | What the user does there |
 |---|---|
 | Toolbar button in Safari | opens or closes the chat sidebar. Until Claude uses this profile, it opens settings |
-| Sidebar | chat with Claude, who sees the open tabs there, approve or stop its actions. The gear opens settings. See [sidebar.md](sidebar.md) |
+| Sidebar | chat with Claude, or Codex if chosen in the settings, who sees the open tabs there, approve or stop its actions. The gear opens settings. See [sidebar.md](sidebar.md) |
 | Settings page in the extension | Stop, choose the profile, share the tab they came from, site rules, ask on new sites, activity log |
 | App window | setup steps, quit. Only shown when the user opens the app |
 | Approval window | For code and uploads it shows the exact code or file paths. Deny, Allow Once, Always Allow. No answer in 2 minutes counts as Deny |
@@ -25,7 +25,7 @@ Decided by the user on 2026-12-25: no menu bar icon, settings in the extension, 
 - Pressing Safari's own menu works only with System & App Protection Override, which reaches every Safari window. The user doesn't want it.
 - Sharing works only for tabs in the chosen profile.
 
-The logo is our own bridge, drawn from `design/logo.svg`. The public and the personal version are described in [releases.md](releases.md).
+The logo is our own bridge, drawn from `design/logo.svg`.
 
 ### Windows
 
@@ -50,13 +50,15 @@ The logo is our own bridge, drawn from `design/logo.svg`. The public and the per
 - **Links meant for a new tab** go back to the app, which checks the address and opens it as Claude's own tab. Nothing opened by a page is adopted.
 - **Password, one-time code and card fields** are never read, filled or shown in a screenshot, even after the page's own "Show password" button.
 - **Screenshots** can only show the tab in front. Claude's own tab is brought to the front of its window. The user's shared tab never is, and the picture is thrown away if the user switches tabs meanwhile.
+- **Who is asking.** Codex and ChatGPT name themselves when they connect, and the helper passes on "codex" or "claude". The app uses it only for the words in questions and on the page. A program could lie about it, so it never decides what is allowed.
 - **"Claude is working here"** shows on the page for 6 seconds after each action.
 
 ### Code, uploads and developer tools
 
 - **`javascript_tool` asks on the Mac first, on every site**, showing the code and warning that code can reach password fields. "Always Allow Code Here" covers that exact site, not its subdomains. The settings page can take it back.
 - **The yes counts only for the site shown.** The code starts by checking the page's address. The app first confirms that the code is one complete function body, so it can't close that function and run past the check.
-- **`file_upload` asks every time** and never offers to remember. Hidden files, hidden folders and Library folders (except iCloud Drive and other cloud storage) are refused. A file is opened only after the yes, and refused if its path has been swapped for a link meanwhile. 10 MB at most.
+- **`file_upload` asks every time** and never offers to remember. Hidden files, hidden folders and Library folders (except iCloud Drive and other cloud storage) are refused. A file is opened only after the yes, and refused if its path has been swapped for a link meanwhile. 10 MB at most. Files attached to the sidebar's chat follow the same question, see [sidebar.md](sidebar.md#attachments). So do files in an attached folder.
+- **Drop areas:** if the element isn't a file field, the script drops the files on it, but only if the page accepts the drag.
 - **Console recording** adds a fixed script to the page itself, only in tabs where Claude asked for it. The page can notice it or fake messages.
 - **Network requests** come from the browser's own timing list, without changing the page. Values that look like logins are replaced with REDACTED.
 

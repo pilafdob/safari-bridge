@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-orange">
+  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-orange">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="macOS 27.3 or later" src="https://img.shields.io/badge/macOS-27.3%2B-lightgrey">
   <img alt="Runs Claude Code" src="https://img.shields.io/badge/runs-Claude%20Code-555">
@@ -36,12 +36,7 @@
 2. **Open Cablespan** and follow its three steps: turn on the extension, choose the Safari profile, allow websites.
 3. **Click the bridge in Safari's toolbar** and ask something.
 
-To use it from Claude Code as well:
-
-```
-claude plugin marketplace add pilafdob/safari-bridge
-claude plugin install cablespan@cablespan
-```
+To use it from Claude Code, or from ChatGPT and Codex, install the skill in Cablespan's settings.
 
 For Claude's desktop chat, see [plugin/README.md](plugin/README.md).
 
@@ -49,10 +44,15 @@ For Claude's desktop chat, see [plugin/README.md](plugin/README.md).
 
 - A Mac with Apple silicon and macOS 27.3 or later, with Safari.
 - [Claude Code](https://code.claude.com/docs/en/overview), installed and signed in, for the sidebar. Cablespan starts your own copy and never sees your sign-in. Your use counts towards your Claude account, and its limits and prices apply. For other developers' apps, Anthropic recommends an API account over a Pro or Max plan. To use one, sign in with `claude auth login --console`.
+- Or [Codex](https://learn.chatgpt.com/docs/codex), installed and signed in, if you choose it in the settings. The same applies: your own copy, your OpenAI account, its limits and prices.
 
 Cablespan is free and open source.
 
 ## Features
+
+### Claude or Codex
+
+Choose in the settings who answers in the sidebar. Both see the same tabs, follow the same rules and ask you the same questions. Claude Code and the desktop chat work as before, whatever you choose.
 
 ### Ask about the page in front of you
 
@@ -70,6 +70,12 @@ Choose **Ask before acting** or **Act without asking**. Page code and file uploa
   <img src="assets/screenshots/02-approve.png" alt="Claude wants to set the Cabin field to Pine Cabin. Buttons: Deny, Allow for this chat, Allow once" width="760">
 </p>
 
+### Attach files
+
+Add a picture, PDF, text file or Word document to your message, or paste a screenshot. Claude can search for what it shows, compare it with a page, or put it on a website. Your Mac asks before each upload.
+
+You can also attach a whole folder. Claude then finds the right file itself, by name or by what's inside. It can only look in that folder, only until the chat ends, and never at hidden files.
+
 ### Put things side by side
 
 Claude can open, move, resize and tidy up windows, and move tabs between them. It only closes windows that hold nothing but its own tabs.
@@ -85,15 +91,19 @@ Claude can open, move, resize and tidy up windows, and move tabs between them. I
 - "Summarise this page and list the open questions."
 - "Compare the two tabs I have open and put them side by side."
 - "Fill in this form with my details from the other tab, but don't send it."
+- "Where can I buy the lamp in this photo?"
+- "Find my newest invoice from March in this folder and upload it here."
+- "Attach my CV to this application, but don't send it."
 - "This page looks broken. Check the console and the failed requests."
 
-### 15 tools for Claude
+### Tools for Claude
 
 | For | Tools |
 |---|---|
 | Tabs and windows | `tabs_context`, `tabs_create`, `tabs_close`, `navigate`, `safari_windows`, `resize_window` |
 | Reading | `get_page_text`, `read_page`, `find`, screenshots through `computer` |
 | Acting | `computer` (click, type, scroll, drag), `form_input`, `file_upload` |
+| Attached folders (sidebar only) | `attached_folder` |
 | Developing | `javascript_tool`, `read_console_messages`, `read_network_requests` |
 
 ## You stay in control
@@ -117,15 +127,15 @@ Claude can open, move, resize and tidy up windows, and move tabs between them. I
 ## How it works
 
 ```
-Claude ── small helper ── Cablespan.app ── Safari extension ── the page
-                          rules, questions,
-                          Stop, activity list
+Claude or Codex ── small helper ── Cablespan.app ── Safari extension ── the page
+                                   rules, questions,
+                                   Stop, activity list
 ```
 
 - **The app decides.** Every request passes one set of rules in the app. The extension checks again before it touches a tab.
 - **Nothing runs on your pages until Claude needs one.** There are no permanent page scripts.
 - **No network port.** The parts talk through a private file on your Mac and check each other's signature.
-- **Updates come from GitHub releases.** The app looks once a day, which you can turn off, and installs only when you click.
+- **Updates come from GitHub releases.** The app looks once a day, which you can turn off. It shows what's new and installs only when you click. If you agree, it also updates the Cablespan skill where you installed it.
 
 More in [docs/architecture.md](docs/architecture.md).
 
@@ -140,8 +150,8 @@ More in [docs/architecture.md](docs/architecture.md).
 You need Apple's Command Line Tools, not Xcode's full app, and an Apple Development certificate in your keychain.
 
 ```sh
-scripts/build.sh public       # builds and signs the app
-scripts/install.sh public     # puts it in Applications and opens it
+scripts/build.sh       # builds and signs the app
+scripts/install.sh     # puts it in Applications and opens it
 scripts/check.sh              # runs all tests that need no Safari
 ```
 
@@ -149,10 +159,10 @@ See [docs/testing.md](docs/testing.md) and [docs/releases.md](docs/releases.md).
 
 ## Help and security
 
-Something broken? [Open an issue](https://github.com/pilafdob/safari-bridge/issues). Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+Something broken? [Open an issue](https://github.com/pilafdob/cablespan/issues). Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Licence and credits
 
 Cablespan is [MIT licensed](LICENSE). [claude-for-safari](https://github.com/SDLLL/claude-for-safari) and [MCPSafari](https://github.com/Epistates/MCPSafari) (both MIT) showed what's possible with Safari and gave us ideas. No code was copied from them.
 
-Cablespan is an independent project. It isn't made, approved or supported by Anthropic or Apple. Claude is a trademark of Anthropic. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.
+Cablespan is an independent project. It isn't made, approved or supported by Anthropic, OpenAI or Apple. Claude is a trademark of Anthropic. Codex is a product of OpenAI. Safari and Mac are trademarks of Apple Inc., registered in the U.S. and other countries and regions.

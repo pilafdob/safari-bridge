@@ -35,6 +35,9 @@ def main():
     tools = h.ask("tools/list")["result"]["tools"]
     check("lists the tools", [t["name"] for t in tools] == ["tabs_context", "tabs_create", "tabs_close", "navigate", "get_page_text", "read_page", "find", "form_input", "computer",
           "javascript_tool", "file_upload", "read_console_messages", "read_network_requests", "safari_windows", "resize_window"], tools)
+    s = subprocess.run([HELPER, "--sidebar"], input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n', capture_output=True, text=True).stdout
+    check("lists attached folders for the sidebar only", [t["name"] for t in json.loads(s)["result"]["tools"]] == [t["name"] for t in tools] + ["attached_folder"], s)
+    text, err = h.tool("attached_folder", {"action": "list", "path": "/"}); check("and refuses it to others", err and "sidebar" in text, text)
     check("ping", h.ask("ping")["result"] == {})
     check("unknown method", h.ask("nope")["error"]["code"] == -32601)
     check("unknown tool", h.ask("tools/call", {"name": "nope"})["error"]["code"] == -32602)

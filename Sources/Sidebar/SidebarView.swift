@@ -14,7 +14,7 @@ struct SidebarView: View {
         if let q = model.questions.first { QuestionCard(question: q, more: model.questions.count - 1, model: model) }
         if let v = model.update { updateRow(v) }
         composer
-        Text("Unofficial. Claude can make mistakes, so check its work.").font(Theme.tiny).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+        Text("Unofficial. \(model.assistant.name) can make mistakes, so check its work.").font(Theme.tiny).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
       }.padding(.horizontal, 12).padding(.bottom, 9)
     }
     .font(Theme.ui).foregroundStyle(Theme.text).tint(Theme.link)
@@ -40,7 +40,7 @@ struct SidebarView: View {
     VStack(spacing: 14) {
       Spacer()
       Logo(image: model.logo, size: 34)
-      Text(Theme.greeting).font(.system(size: 24, design: Theme.design)).multilineTextAlignment(.center)
+      Text("What should \(model.assistant.name) do in Safari?").font(.system(size: 24)).multilineTextAlignment(.center)
       Text("I can see and use the tabs you have open, except private windows and blocked sites.").font(Theme.small).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
       Spacer(); Spacer()
     }.padding(24).frame(maxWidth: .infinity)
@@ -64,20 +64,27 @@ struct SidebarView: View {
     HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 1) {
         Text("Version \(version) is ready").foregroundStyle(Theme.secondary)
-        Text("Restarts \(Product.name) and clears this chat").foregroundStyle(Theme.muted)
+        Text("See what's new before you install it").foregroundStyle(Theme.muted)
       }.lineLimit(1)
       Spacer(minLength: 0)
-      Button("Update") { model.installUpdate() }.buttonStyle(FilledButton()).disabled(model.state != .idle)
+      Button("See update") { model.installUpdate() }.buttonStyle(FilledButton())
     }.font(Theme.small).padding(.horizontal, 4)
   }
 
   private var composer: some View {
     VStack(alignment: .leading, spacing: 10) {
-      TextField("", text: $model.draft, prompt: Text(model.items.isEmpty ? "Ask Claude to do something in Safari" : "Reply to Claude").foregroundStyle(Theme.muted), axis: .vertical)
+      if !model.attached.isEmpty {
+        ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(model.attached) { a in FileChip(file: a) { model.remove(a) } } } }.scrollIndicators(.never)
+      }
+      if let p = model.attachProblem { Text(p).font(Theme.small).foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
+      TextField("", text: $model.draft, prompt: Text(model.items.isEmpty ? "Ask \(model.assistant.name) to do something in Safari" : "Reply to \(model.assistant.name)").foregroundStyle(Theme.muted), axis: .vertical)
         .textFieldStyle(.plain).font(.system(size: 15)).lineLimit(1...9).focused($typing).accessibilityLabel("Message")
         .onSubmit { model.send(); typing = true }
         .padding(.horizontal, 4).padding(.top, 3)
-      HStack(spacing: 4) {
+      HStack(spacing: 2) {
+        Button { model.chooseFiles() } label: {
+          if model.isAttaching { ProgressView().controlSize(.small) } else { Image(systemName: "paperclip") }
+        }.buttonStyle(GhostButton()).disabled(model.isAttaching).help("Attach files or a folder. You can also paste or drop them here").accessibilityLabel("Attach files or a folder")
         Menu {
           Picker("Mode", selection: Binding { acts ? SidebarModel.Mode.act : .ask } set: { model.choose(mode: $0) }) {
             Label("Ask before acting", systemImage: "hand.raised").tag(SidebarModel.Mode.ask)
@@ -85,7 +92,7 @@ struct SidebarView: View {
           }.pickerStyle(.inline)
           Text("Blocked sites and private fields stay off limits either way.")
         } label: { pill(acts ? "forward" : "hand.raised", acts ? "Act without asking" : "Ask before acting", acts ? Theme.warning : Theme.secondary) }
-          .help(model.allowedForChat ? "You allowed all actions for this chat" : "What Claude may do without asking")
+          .help(model.allowedForChat ? "You allowed all actions for this chat" : "What \(model.assistant.name) may do without asking")
         Spacer(minLength: 0)
         Menu {
           Picker("Model", selection: Binding { model.model } set: { model.choose(model: $0) }) {
@@ -93,16 +100,22 @@ struct SidebarView: View {
           }.pickerStyle(.inline)
         } label: { pill(nil, modelName, Theme.secondary) }.disabled(model.models.isEmpty).help("Model").accessibilityLabel("Model: \(modelName)")
         if model.state == .idle {
-          let empty = model.draft.allSatisfy(\.isWhitespace)
+          let empty = !model.canSend
           Button { model.send(); typing = true } label: { round("arrow.up", Theme.accent.opacity(empty ? 0.45 : 1), Theme.onAccent) }.disabled(empty).help("Send").accessibilityLabel("Send message")
         } else {
-          Button { model.stop() } label: { round("stop.fill", Theme.text, Theme.surface).opacity(model.state == .stopping ? 0.4 : 1) }.disabled(model.state == .stopping).help("Stop (Esc)").accessibilityLabel("Stop Claude")
+          Button { model.stop() } label: { round("stop.fill", Theme.text, Theme.surface).opacity(model.state == .stopping ? 0.4 : 1) }.disabled(model.state == .stopping).help("Stop (Esc)").accessibilityLabel("Stop \(model.assistant.name)")
         }
       }.menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
     }
     .padding(8)
     .background(RoundedRectangle(cornerRadius: 14).fill(Theme.raised).shadow(color: .black.opacity(0.06), radius: 8, y: 3))
-    .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line))
+    .overlay {
+      if model.isDropTarget {
+        RoundedRectangle(cornerRadius: 14).fill(Theme.raised)
+        RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.accent, lineWidth: 2)
+        Label("Drop to attach", systemImage: "paperclip").foregroundStyle(Theme.text)
+      } else { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line) }
+    }
   }
   private func pill(_ symbol: String?, _ s: String, _ color: Color) -> some View {
     HStack(spacing: 5) {
@@ -152,11 +165,16 @@ private struct ItemView: View {
 
   var body: some View {
     switch item.kind {
-    case .user(let s):
-      Text(s).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 13).padding(.vertical, 9)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.wash))
+    case .user(let s, let files):
+      VStack(alignment: .trailing, spacing: 6) {
+        ForEach(files) { FileChip(file: $0) }
+        if !s.isEmpty {
+          Text(s).lineSpacing(3).textSelection(.enabled).padding(.horizontal, 13).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.wash))
+        }
+      }
         .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 40)
-    case .claude(let s):
+    case .answer(let s):
       VStack(alignment: .leading, spacing: 11) { ForEach(Array(Markdown.blocks(s).enumerated()), id: \.offset) { block($0.element) } }
         .font(Theme.answer).lineSpacing(5).textSelection(.enabled)
     case .steps(let s): steps(s)
@@ -221,16 +239,40 @@ private struct ItemView: View {
   private func mark(_ symbol: String, _ color: Color, _ label: String) -> some View { Image(systemName: symbol).font(.system(size: 11, weight: .medium)).foregroundStyle(color).accessibilityLabel(label) }
 }
 
+/// An attached file: a small picture of it, its name and size.
+private struct FileChip: View {
+  let file: Attachment
+  var remove: (() -> Void)?
+  var body: some View {
+    HStack(spacing: 8) {
+      Group {
+        if let i = file.thumbnail.flatMap(NSImage.init(data:)) { Image(nsImage: i).resizable().scaledToFill() }
+        else { Image(systemName: file.folder == nil ? "doc" : "folder").font(.system(size: 15)).foregroundStyle(Theme.secondary) }
+      }.frame(width: 34, height: 34).background(Theme.wash).clipShape(RoundedRectangle(cornerRadius: 6)).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(file.name).font(Theme.small).lineLimit(1).truncationMode(.middle)
+        Text(file.details).font(Theme.tiny).foregroundStyle(Theme.muted).lineLimit(1)
+      }.frame(maxWidth: 130, alignment: .leading).fixedSize(horizontal: true, vertical: false)
+      if let remove {
+        Button(action: remove) { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.secondary).frame(width: 22, height: 22).contentShape(Rectangle()) }
+          .buttonStyle(.plain).help("Remove").accessibilityLabel("Remove \(file.name)")
+      }
+    }
+    .padding(4).padding(.trailing, remove == nil ? 8 : 0).help(file.folder?.path ?? file.name)
+    .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line)).accessibilityElement(children: .contain)
+  }
+}
+
 private struct QuestionCard: View {
   let question: SidebarModel.Question, more: Int
   @ObservedObject var model: SidebarModel
   private var deny: some View { Button("Deny") { model.answer(.deny) }.buttonStyle(FilledButton()) }
-  private var chat: some View { Button("Allow for this chat") { model.answer(.chat) }.buttonStyle(FilledButton()).help("Claude won't ask again until you start a new chat") }
+  private var chat: some View { Button("Allow for this chat") { model.answer(.chat) }.buttonStyle(FilledButton()).help("\(model.assistant.name) won't ask again until you start a new chat") }
   private var once: some View { Button("Allow once") { model.answer(.once) }.buttonStyle(FilledButton(look: .primary)) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 11) {
-      Text("Claude wants to act" + (more > 0 ? " (\(more) more waiting)" : "")).font(.system(size: 14, weight: .semibold))
+      Text("\(model.assistant.name) wants to act" + (more > 0 ? " (\(more) more waiting)" : "")).font(.system(size: 14, weight: .semibold))
       HStack(alignment: .firstTextBaseline, spacing: 9) {
         Image(systemName: question.step.symbol).font(.system(size: 13)).foregroundStyle(Theme.secondary)
         VStack(alignment: .leading, spacing: 3) {
@@ -245,6 +287,6 @@ private struct QuestionCard: View {
     }
     .padding(13).frame(maxWidth: .infinity, alignment: .leading)
     .background(RoundedRectangle(cornerRadius: 14).fill(Theme.raised).shadow(color: .black.opacity(0.06), radius: 8, y: 3)).overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line))
-    .accessibilityElement(children: .contain).accessibilityLabel("Claude needs your approval")
+    .accessibilityElement(children: .contain).accessibilityLabel("\(model.assistant.name) needs your approval")
   }
 }

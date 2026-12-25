@@ -31,6 +31,8 @@ for line in iter(sys.stdin.readline, ""):
         continue
     if m["type"] != "user": continue
     say = m["message"]["content"]
+    if isinstance(say, list):  # a message with attachments: tell what arrived
+        init(); text(json.dumps([b["type"] + ":" + (b.get("text") or b["source"]["media_type"] + ":" + b["source"]["data"][:40]) for b in say])); tool("mcp__safari__file_upload", {"tabId": 5, "ref": "ref_1", "paths": ["attachment:1"]}); result(); continue
     if say == "extra": init(["mcp__safari__navigate", "Bash"]); time.sleep(5); continue
     if say == "nobridge": init([], "failed")
     else: init()

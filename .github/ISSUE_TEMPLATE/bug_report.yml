@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting this. **Please remove anything personal first**, such as page text, addresses and account names. For security problems, use [a private report](https://github.com/pilafdob/safari-bridge/security/advisories/new) instead.
+        Thanks for reporting this. **Please remove anything personal first**, such as page text, addresses and account names. For security problems, use [a private report](https://github.com/pilafdob/cablespan/security/advisories/new) instead.
   - type: textarea
     id: what
     attributes:
@@ -28,7 +28,7 @@ body:
     id: where
     attributes:
       label: Where did you use it?
-      options: [Sidebar, Claude Code, Claude desktop chat, Settings or setup]
+      options: [Sidebar with Claude, Sidebar with Codex, Claude Code, Claude desktop chat, Settings or setup]
     validations:
       required: true
   - type: input

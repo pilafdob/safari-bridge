@@ -11,6 +11,8 @@ struct Settings: Codable, Equatable {
   var scriptSites: Set<String> = []
   /// Whether the app asks GitHub once a day for a newer version.
   var autoUpdate = true
+  /// Who answers in the sidebar.
+  var assistant = Assistant.claude
 }
 extension Settings {
   /// Settings saved by an earlier version lack the newer entries. That isn't damage.
@@ -19,6 +21,7 @@ extension Settings {
     siteRules = try c.decode([String: SiteRule].self, forKey: .siteRules); askNewSites = try c.decode(Bool.self, forKey: .askNewSites)
     profile = try c.decodeIfPresent(String.self, forKey: .profile); scriptSites = try c.decodeIfPresent(Set<String>.self, forKey: .scriptSites) ?? []
     autoUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
+    assistant = (try c.decodeIfPresent(String.self, forKey: .assistant)).flatMap(Assistant.init) ?? .claude
   }
 }
 
