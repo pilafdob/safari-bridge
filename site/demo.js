@@ -103,11 +103,11 @@ $("ask").onclick = e => {
 reset();
 
 for (const box of document.querySelectorAll(".code")) {
-  const b = document.createElement("button"); b.type = "button"; b.textContent = "Copy commands";
+  const b = document.createElement("button"); name = box.classList.contains("prompt") ? "Copy prompt" : "Copy commands"; b.type = "button"; b.textContent = name;
   b.onclick = async () => {
     try { await navigator.clipboard.writeText(box.querySelector("code").textContent); b.textContent = "Copied"; }
     catch { getSelection().selectAllChildren(box.querySelector("code")); b.textContent = "Selected. Press Command-C"; }
-    setTimeout(() => { b.textContent = "Copy commands"; }, 2500);
+    setTimeout(() => { b.textContent = name; }, 2500);
   };
   b.setAttribute("aria-live", "polite"); box.append(b);
 }

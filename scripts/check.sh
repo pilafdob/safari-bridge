@@ -7,6 +7,9 @@ for f in Extension/*.js Tests/fixtures/*.mjs; do node --check $f; done
 if grep -n '"content_scripts"\|externally_connectable\|web_accessible' Extension/manifest.json; then echo "FAIL manifest adds page access"; exit 1; fi
 v=$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/BridgeCore/Version.swift)
 grep -q "\"version\": \"$v\"" plugin/.claude-plugin/plugin.json && grep -q "^## $v" CHANGELOG.md || { echo "FAIL the plugin and CHANGELOG.md must have version $v too"; exit 1; }
+python3 -I -c 'import html,re,sys
+a=re.search(r"```text\n(.*?)\n```", open("README.md").read(), re.S)[1]; b=html.unescape(re.search(r"class=\"code prompt\".*?<code>(.*?)</code>", open("site/index.html").read(), re.S)[1])
+sys.exit(a != b and "FAIL the install prompt differs between README.md and site/index.html")'
 src=(Sources/BridgeCore/*.swift Tests/harness/*.swift)
 if [[ ! -x build/harness || -n $(find $src -newer build/harness) ]]; then
   swiftc -swift-version 6 -Onone -target arm64-apple-macos27.3 $src -o build/harness

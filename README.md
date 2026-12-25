@@ -32,6 +32,28 @@
 
 ## Quick start
 
+### Let your AI install it
+
+Copy this into Claude Code, Codex or another AI that can run commands on your Mac. It asks before it installs anything, and you do the clicks in Safari yourself. An AI that only chats can still guide you through it.
+
+```text
+Install Cablespan on this Mac for me. It's a free, open-source app that lets Claude or Codex work in my own Safari: https://github.com/pilafdob/cablespan
+
+Go step by step and tell me what you find:
+
+1. Check that this Mac has Apple silicon, macOS 27.3 or later and Apple's Command Line Tools. If only the tools are missing, run "xcode-select --install" and wait until I've finished the installer.
+2. Run "security find-identity -v -p codesigning" and look for an "Apple Development" certificate. If there is none, help me make one: I install Xcode from the App Store, add my Apple Account in its settings and create an Apple Development certificate there. Wait until I'm done.
+3. Clone the repository into a new folder called cablespan, somewhere you're allowed to write. If I already have a copy, update that one. Read README.md, docs/setup.md, scripts/build.sh and scripts/install.sh. Tell me briefly what the two scripts do and ask if you may run them.
+4. After my yes, run scripts/build.sh, then scripts/install.sh. Cablespan opens when it's installed.
+5. Guide me through the three steps in Cablespan's window, one at a time. I click everything in Safari myself.
+6. Check that Claude Code or Codex is installed and signed in, because the sidebar needs one of them. If I use Codex, tell me to choose it in Cablespan's settings.
+7. Tell me how to install the skill from Cablespan's settings, in case I also want to use Safari from Claude Code, ChatGPT or Codex.
+
+Don't use sudo, don't turn off any security setting on my Mac, and never ask for my passwords. If a step fails, show me the error and explain it before you try something else.
+```
+
+### Or do it yourself
+
 1. **Get the app.** For now you build it yourself, which takes about a minute (see [Build](#build)). A ready-made download follows once it's notarized by Apple.
 2. **Open Cablespan** and follow its three steps: turn on the extension, choose the Safari profile, allow websites.
 3. **Click the bridge in Safari's toolbar** and ask something.
