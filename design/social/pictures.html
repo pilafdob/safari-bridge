@@ -40,7 +40,7 @@ const pictures = {
   "story-ask-the-page": () => { document.body.className = "dark"; return `<h1 style="left:72px;top:264px;width:940px;font-size:96px">Which cabin is free on 14 March and takes dogs?</h1>
     ${cut(shots + "01-chat.png", [48, 140, 1520, 570], 1.0, 72, 660, 2400)}${cut(side(2), [10, 392, 740, 116], 1.265, 72, 1272, 760, "card")}
     ${sign("left:72px;top:1470px", "Cablespan: ask Claude in your own Safari. Unofficial.")}`; },
-  "og": () => `<h1 style="left:64px;top:58px;width:1080px;font-size:80px">Let Claude use your Safari, one yes at a time</h1>${card(1.1, 64, 286)}
+  "og": () => `<h1 style="left:64px;top:58px;width:1080px;font-size:80px">Let Claude or Codex use your Safari, one yes at a time</h1>${card(1.1, 64, 286)}
     <div class=at style="left:890px;top:300px;width:260px;font-size:27px;line-height:1.4"><img src="../logo.svg" width=76 style="display:block;margin-bottom:16px;border-radius:16px">Cablespan<br>Free, open source and unofficial</div>`,
 };
 const plain = dark => { document.body.style.background = dark ? "#1c4351" : "#c3d0d5"; };

@@ -3,8 +3,8 @@
 <h1 align="center">Cablespan</h1>
 
 <p align="center">
-  <strong>Claude in the Safari you already use: signed in, in plain sight, and under your control.</strong><br>
-  Ask about the page you have open, let Claude fill in forms and compare tabs,<br>
+  <strong>Claude or Codex in the Safari you already use: signed in, in plain sight, and under your control.</strong><br>
+  Ask about the page you have open, let it fill in forms and compare tabs,<br>
   and approve what it does before it happens.
 </p>
 
@@ -12,7 +12,7 @@
   <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-orange">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="macOS 27.3 or later" src="https://img.shields.io/badge/macOS-27.3%2B-lightgrey">
-  <img alt="Runs Claude Code" src="https://img.shields.io/badge/runs-Claude%20Code-555">
+  <img alt="Runs Claude Code or Codex" src="https://img.shields.io/badge/runs-Claude%20Code%20or%20Codex-555">
 </p>
 
 <p align="center">
@@ -25,9 +25,9 @@
 
 ### Why Cablespan?
 
-- **Your own browser.** Claude works in your Safari, where you're already signed in. No second browser, no exported cookies.
+- **Your own browser.** Claude or Codex works in your Safari, where you're already signed in. No second browser, no exported cookies.
 - **It asks first.** In the sidebar, every click, key press and form field waits for your yes, unless you choose otherwise.
-- **You see where it works.** An orange border marks the page Claude is using. Stop ends everything at once.
+- **You see where it works.** An orange border marks the page it's using. Stop ends everything at once.
 - **Private by design.** Passwords, one-time codes and card fields are never read. No telemetry, no Cablespan server, no open network port.
 
 ## Quick start
@@ -118,7 +118,7 @@ Claude can open, move, resize and tidy up windows, and move tabs between them. I
 - "Attach my CV to this application, but don't send it."
 - "This page looks broken. Check the console and the failed requests."
 
-### Tools for Claude
+### Tools for Claude and Codex
 
 | For | Tools |
 |---|---|
@@ -137,14 +137,14 @@ Claude can open, move, resize and tidy up windows, and move tabs between them. I
 | | |
 |---|---|
 | **The sidebar** | sees the tabs you have open, except private windows and blocked sites |
-| **Claude Code and the desktop chat** | see only their own tabs and the ones you share |
+| **Claude Code, Claude's desktop chat, ChatGPT and Codex** | see only their own tabs and the ones you share |
 | **Blocked sites** | refused everywhere, also when a link or redirect leads there |
 | **Passwords, one-time codes, card fields** | never read, filled in or shown in screenshots |
 | **Page code** | your Mac shows you the code and asks. Code can reach password fields, and the question says so |
 | **History, cookies, private windows** | not supported at all |
 | **Activity list** | time, site and action. Never what was on the page |
 
-**Web pages can try to trick an AI.** Claude is told to treat page text as information, not as orders, and Cablespan's rules can't be changed by a page. Still, watch what it does on important sites, and block the ones it should never touch.
+**Web pages can try to trick an AI.** Claude and Codex are told to treat page text as information, not as orders, and Cablespan's rules can't be changed by a page. Still, watch what they do on important sites, and block the ones they should never touch.
 
 ## How it works
 
@@ -155,7 +155,7 @@ Claude or Codex ── small helper ── Cablespan.app ── Safari extension
 ```
 
 - **The app decides.** Every request passes one set of rules in the app. The extension checks again before it touches a tab.
-- **Nothing runs on your pages until Claude needs one.** There are no permanent page scripts.
+- **Nothing runs on your pages until the AI needs one.** There are no permanent page scripts.
 - **No network port.** The parts talk through a private file on your Mac and check each other's signature.
 - **Updates come from GitHub releases.** The app looks once a day, which you can turn off. It shows what's new and installs only when you click. If you agree, it also updates the Cablespan skill where you installed it.
 

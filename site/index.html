@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cablespan: Claude in your own Safari</title>
-<meta name="description" content="A free Mac app and Safari extension. Claude works in the Safari you're signed in to and asks before it clicks or types. Unofficial and open source.">
+<title>Cablespan: Claude or Codex in your own Safari</title>
+<meta name="description" content="A free Mac app and Safari extension. Claude or Codex works in the Safari you're signed in to and asks before it clicks or types. Unofficial and open source.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#d9e2e5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12323e" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="https://pilafdob.github.io/cablespan/">
 <link rel="icon" href="media/logo.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cablespan: Claude in your own Safari">
-<meta property="og:description" content="A free Mac app and Safari extension. Claude asks before it clicks or types.">
+<meta property="og:title" content="Cablespan: Claude or Codex in your own Safari">
+<meta property="og:description" content="A free Mac app and Safari extension. Claude or Codex asks before it clicks or types.">
 <meta property="og:url" content="https://pilafdob.github.io/cablespan/">
 <meta property="og:image" content="https://pilafdob.github.io/cablespan/media/og.png">
 <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
 
 <main id="main">
 <section class="wrap hero">
-  <h1>Let Claude use your Safari, one yes at a time</h1>
+  <h1>Let Claude or Codex use your Safari, one yes at a time</h1>
   <p class="lead"><span class="js-only">Try it here. Press Send, then decide what Claude may do on the page.</span><span class="no-js">This is how a finished request looks.</span></p>
 
   <div class="demo" id="demo" role="group" aria-label="Demo of Cablespan with a made-up website">
@@ -84,20 +84,21 @@
       <p class="check">Unofficial. Claude can make mistakes, so check its work.</p>
     </div>
   </div>
-  <p class="note">This demo runs in your browser with a made-up website and answers written in advance. Claude isn't connected to it.</p>
+  <p class="note">This demo runs in your browser with a made-up website and answers written in advance. No AI is connected to it. With Codex it works the same way.</p>
 </section>
 
 <section class="wrap about">
-  <p>Cablespan is a free Mac app with a Safari extension. It opens a chat beside the page you're on, in the Safari where you're already signed in. Claude Code and Claude's desktop chat can use it too.</p>
+  <p>Cablespan is a free Mac app with a Safari extension. It opens a chat beside the page you're on, in the Safari where you're already signed in. You choose in the settings whether Claude or Codex answers there.</p>
+  <p>Claude Code, Claude's desktop chat, ChatGPT and Codex can use your Safari through it too.</p>
   <p>It's version 0.3.0, and there is no ready-made download yet. For now you <a href="#install">build it yourself, or let your AI do it</a>.</p>
 </section>
 
 <section class="wrap" id="sees">
-  <h2>What Claude can see</h2>
+  <h2>What Claude and Codex can see</h2>
   <table>
-    <thead><tr><td></td><th scope="col">In the sidebar</th><th scope="col">From Claude Code or the desktop chat</th></tr></thead>
+    <thead><tr><td></td><th scope="col">In the sidebar</th><th scope="col">From another app, such as Claude Code or ChatGPT</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Tabs Claude opened</th><td>Yes</td><td>Yes</td></tr>
+      <tr><th scope="row">Tabs they opened</th><td>Yes</td><td>Yes</td></tr>
       <tr><th scope="row">Tabs you have open</th><td>Yes</td><td>Only those you share</td></tr>
       <tr><th scope="row">Sites you block</th><td colspan="2">Never, also when a link leads there</td></tr>
       <tr><th scope="row">Private windows</th><td colspan="2">Never</td></tr>
@@ -117,17 +118,17 @@
       <path class="cable" d="M0 178 Q60 140 90 26 Q560 282 1030 26 Q1060 140 1120 178"/>
       <path class="deck" d="M0 190 H1120"/>
       <path class="tower" d="M90 20 V244 M1030 20 V244"/>
-      <text x="0" y="224">Claude</text><text x="1120" y="224" text-anchor="end">Page</text>
+      <text x="0" y="224">Your AI</text><text x="1120" y="224" text-anchor="end">Page</text>
     </svg>
     <ol>
-      <li><b>Your yes</b> In the sidebar, Claude asks before each click, key press and field, unless you choose otherwise.</li>
+      <li><b>Your yes</b> In the sidebar, the AI asks before each click, key press and field, unless you choose otherwise.</li>
       <li><b>Signature</b> The app and its helper check that they are talking to each other and no other program.</li>
       <li><b>Stop</b> Once you press it, every request is refused.</li>
       <li><b>Your rules</b> The app looks up the tab and the site: allow, ask or block.</li>
       <li><b>Second look</b> The extension checks the tab again before it touches the page.</li>
     </ol>
   </div>
-  <p>An orange border and the words "Claude is working here" mark the page while it's in use. The activity list keeps the time, site and action, and never what was on the page.</p>
+  <p>An orange border marks the page while it's in use, with the words "Claude is working here" or "Codex is working here". The activity list keeps the time, site and action, and never what was on the page.</p>
 </section>
 
 <section class="wrap" id="windows">
@@ -140,7 +141,7 @@
       <img src="media/windows.webp" width="1600" height="1068" loading="lazy" alt="Two booking pages side by side in Safari, and Claude's comparison of them in the sidebar">
     </picture>
     <div>
-      <p>Claude can open, move and resize windows, and move tabs between them. It only closes windows that hold nothing but its own tabs.</p>
+      <p>Claude and Codex can open, move and resize windows, and move tabs between them. They only close windows that hold nothing but their own tabs.</p>
       <p>Things to ask:</p>
       <ul class="prompts">
         <li>Compare the two tabs I have open and put them side by side.</li>
@@ -156,9 +157,9 @@
 <section class="wrap" id="limits">
   <h2>What it can't do</h2>
   <div class="prose">
-    <p>Clicks and keys are simulated, and a few sites ignore them. Google Docs draws its text as a picture, so Claude has to read it from screenshots. Safari doesn't let extensions manage tab groups.</p>
-    <p>Web pages can try to trick an AI. Claude is told to treat page text as information, and a page can't change Cablespan's rules. Still, watch what it does on important sites, and block the ones it should never touch.</p>
-    <p>What Claude reads goes to Anthropic through your own account, or to OpenAI if you choose Codex for the sidebar. Cablespan has no server and no telemetry. Once a day it asks GitHub for a new version, which you can turn off.</p>
+    <p>Clicks and keys are simulated, and a few sites ignore them. Google Docs draws its text as a picture, so the AI has to read it from screenshots. Safari doesn't let extensions manage tab groups.</p>
+    <p>Web pages can try to trick an AI. Claude and Codex are told to treat page text as information, and a page can't change Cablespan's rules. Still, watch what they do on important sites, and block the ones they should never touch.</p>
+    <p>What Claude reads goes to Anthropic, and what Codex or ChatGPT reads goes to OpenAI, through your own account. Cablespan has no server and no telemetry. Once a day it asks GitHub for a new version, which you can turn off.</p>
   </div>
 </section>
 
@@ -188,7 +189,7 @@ cd cablespan
 scripts/build.sh
 scripts/install.sh</code></pre></div></li>
     <li><h3>Follow the three steps in its window</h3>
-      <p>Turn on the extension, choose the Safari profile Claude may use, and allow websites.</p></li>
+      <p>Turn on the extension, choose the Safari profile it may use, and allow websites.</p></li>
     <li><h3>Click the bridge in Safari's toolbar</h3>
       <p>The sidebar opens beside the page. Ask something.</p></li>
   </ol>
