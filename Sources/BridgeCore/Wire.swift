@@ -78,6 +78,8 @@ final class Connection: Sendable {
 /// Whether the call being handled came from the app's own sidebar. Set only by `SocketServer`, from the caller's process.
 enum Caller {
   @TaskLocal static var isSidebar = false
+  /// The session asking. Set only by `SocketServer`, from the caller's process. It decides which of Claude's tabs are its own.
+  @TaskLocal static var session: Session?
   /// What the client calls itself. Used for the words the user sees and never for what is allowed.
   @TaskLocal static var client: String?
 }
@@ -113,8 +115,9 @@ final class SocketServer: Sendable {
     guard let request = try? c.read() else { return }
     c.timeout(0)
     let sidebar = role == .helper && Trust.isStartedByUs(c.fd)
+    let session = role == .helper ? Session(c.fd) : nil
     let work = Task {
-      let answer = await Caller.$isSidebar.withValue(sidebar) { await handler(role, request) }
+      let answer = await Caller.$session.withValue(session) { await Caller.$isSidebar.withValue(sidebar) { await handler(role, request) } }
       try? c.write(answer)
       c.end()
     }

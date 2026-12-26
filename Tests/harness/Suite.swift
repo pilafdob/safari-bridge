@@ -65,10 +65,10 @@ import WebKit
 
   var tests: [(String, () async throws -> Void)] { [
     ("policy rules", policyRules), ("not connected", notConnected), ("read a page", readPage), ("private tabs stay invisible", privateTabs),
-    ("sharing", sharing), ("open tabs in the sidebar", sidebarTabs), ("making room", room), ("windows", windowTests), ("toolbar button", popup), ("blocked sites", blocked), ("page moves mid-read", pageMoves), ("ask", ask), ("hostile page", hostile),
+    ("sharing", sharing), ("open tabs in the sidebar", sidebarTabs), ("making room", room), ("windows", windowTests), ("several agents", agents), ("toolbar button", popup), ("blocked sites", blocked), ("page moves mid-read", pageMoves), ("ask", ask), ("hostile page", hostile),
     ("stop", stop), ("extension reload", reload), ("late and repeated commands", late), ("history and slow pages", history), ("bad input", badInput),
     ("settings page", settingsPage), ("switching profiles", profiles), ("questions", openQuestions), ("waiting for Safari", waiting),
-    ("form", form), ("embedded pages", frames), ("shadow DOM", shadow), ("editor", editor), ("links", links), ("secret fields", secrets), ("mouse", mouse), ("screenshots", screenshots), ("idle", idle),
+    ("form", form), ("embedded pages", frames), ("shadow DOM", shadow), ("editor", editor), ("links", links), ("secret fields", secrets), ("mouse", mouse), ("screenshots", screenshots), ("dialogs", dialogs), ("waiting for a page", pageWaits), ("plain text", prose), ("idle", idle),
     ("javascript", javascript), ("uploads", uploads), ("console", console), ("network", network), ("resizing", resizing),
   ] }
 
@@ -110,10 +110,10 @@ import WebKit
     let link = dir.appendingPathComponent("link.txt"); try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: hidden)
     try await setUp(); let id = await open("/upload"); let field = await ref(id, "photo file"), many = await ref(id, "many files")
     func up(_ r: String, _ p: [String]) async -> ToolResult { await call("file_upload", ["tabId": id, "ref": r, "paths": p]) }
-    var r = await up(field, [one]); check(r.isError && questions.count == 1 && questions[0].special?.detail.hasSuffix("/photo.png") == true && questions[0].special?.mayRemember == false, "asks each time, showing the path", r.text)
+    var r = await up(field, [one]); check(r.isError && questions.count == 1 && questions[0].special?.detail.hasSuffix("/photo.png") == true && questions[0].special?.warning.contains("without showing you") == true, "asks, showing the path and what always would mean", r.text)
     var got = await page(id); check(!got.contains("photo.png"), "gives nothing without a yes", got)
-    answer = .always; r = await up(field, [one]); got = await page(id); check(!r.isError && got.contains("photo.png|image/png|10|hello file"), "gives a hidden field the file", r.text + got)
-    _ = await up(field, [two]); check(questions.count == 3 && s.policy.settings.scriptSites.isEmpty, "never remembers a yes")
+    answer = .once; r = await up(field, [one]); got = await page(id); check(!r.isError && got.contains("photo.png|image/png|10|hello file"), "gives a hidden field the file", r.text + got)
+    _ = await up(field, [two]); check(questions.count == 3 && s.policy.settings.scriptSites.isEmpty, "a yes for once isn't remembered")
     r = await up(field, [one, two]); check(r.isError && r.text.contains("one file"), "one file in a single field", r.text)
     r = await up(many, [one, two]); got = await page(id); check(got.contains("photo.png") && got.contains("two.txt"), "several files", r.text + got)
     r = await up(many, [nine]); got = await page(id); check(got.contains("|9437184|"), "a 9 MB file", r.text + got)
@@ -141,6 +141,18 @@ import WebKit
     r = await side(zone, "attachment:1"); got = await page(id); check(!r.isError && got.contains("dropped shot.png|6"), "drops a file on an area that takes it", r.text + got)
     r = await up(plain, [two]); check(r.isError && r.text.contains("doesn't take dropped files"), "but not on just anything", r.text)
     let w = await click(id, "choose photo"); check(w.isError && w.text.contains("file_upload"), "a click points to file_upload", w.text)
+    // Always allow: this exact site and uploads only, until the user takes it back.
+    answer = .always; asks = questions.count; r = await up(field, [one]); answer = .deny; r = await up(field, [two]); got = await page(id)
+    check(!r.isError && got.contains("two.txt") && questions.count == asks + 1, "always allow is remembered", r.text + got)
+    check(s.policy.settings.uploadSites == ["127.0.0.1"] && s.policy.settings.scriptSites.isEmpty && s.policy.settings.siteRules.isEmpty, "only for uploads on that site")
+    r = await js(id, "1"); check(r.isError && questions.count == asks + 2, "code still asks", r.text)
+    r = await up(field, [hidden]); check(r.isError, "hidden files stay refused", r.text)
+    _ = await call("navigate", ["tabId": id, "url": l("/upload")]); r = await up(await ref(id, "photo file"), [one]); check(r.isError && questions.count == asks + 3, "another site still asks", r.text)
+    _ = await call("navigate", ["tabId": id, "url": a("/upload")]); let again = await ref(id, "photo file")
+    s.policy.settings.siteRules["127.0.0.1"] = .block; r = await up(again, [one]); check(r.isError && questions.count == asks + 3, "a block beats always allow", r.text); s.policy.settings.siteRules = [:]
+    let v = try await popupPage(); _ = try await v.evaluateJavaScript("document.querySelector('#uploadSites button').click(); 0")
+    try await until("the user takes it back") { self.s.policy.settings.uploadSites.isEmpty }
+    r = await up(again, [one]); check(r.isError && questions.count == asks + 4, "then it asks again", r.text)
   }
 
   func console() async throws {
@@ -352,6 +364,60 @@ import WebKit
     r = await call("safari_windows", ["action": "explode"]); check(r.isError, "and unknown actions", r.text)
     r = await call("safari_windows", ["action": "close", "windowId": oid]); check(b.windows.count == 1, "Claude's own window can be closed", r.text)
     let four = Layout.grid.frames(3, in: CGRect(x: 0, y: 0, width: 1000, height: 600)); check(four.map(\.width) == [500, 500, 1000] && four[2].minY == 300, "a grid leaves nothing empty", "\(four)")
+  }
+
+  func agents() async throws {
+    try await setUp(); let one = Session(pid: 101, started: 1), two = Session(pid: 102, started: 1), three = Session(pid: 103, started: 1); var ended: Set<Session> = []
+    s.isRunning = { !ended.contains($0) }
+    func by(_ who: Session, _ t: String, _ args: [String: Any] = [:]) async -> ToolResult { await Caller.$session.withValue(who) { await call(t, args) } }
+    func tab(_ who: Session, _ args: [String: Any] = [:]) async -> Int { let r = await by(who, "tabs_create", args); check(!r.isError, "opens a tab", r.text); return Int(r.text.filter(\.isNumber)) ?? -1 }
+    func window(_ who: Session, _ id: Int) async throws -> Int {
+      let all = try await s.ask("windows", [:])["windows"] as? [[String: Any]] ?? []
+      return (all.first { ($0["tabs"] as? [NSNumber] ?? []).contains(id as NSNumber) }?["id"] as? NSNumber)?.intValue ?? -1
+    }
+    // Two sessions at the same moment, each opening two tabs at once.
+    async let a1 = tab(one), a2 = tab(one), b1 = tab(two), b2 = tab(two)
+    let a = await [a1, a2], c = await [b1, b2]
+    check(b.windows.count == 3 && b.windows.last!.tabs.count == 1, "each session gets one window, apart from the user's", "\(b.windows.map(\.tabs.count))")
+    let wa = try await window(one, a[0]), wb = try await window(two, c[0]), wa2 = try await window(one, a[1]), wb2 = try await window(two, c[1])
+    check(wa != wb && wa == wa2 && wb == wb2, "with all of its own tabs in it", "\([wa, wa2, wb, wb2])")
+    // They work side by side.
+    async let n1 = by(one, "navigate", ["tabId": a[0], "url": self.a("/article")]), n2 = by(two, "navigate", ["tabId": c[0], "url": l("/second")])
+    let went = await [n1, n2]; check(went[0].text.contains("Title: Article") && went[1].text.contains("Title: Second"), "both can navigate at once", went.map(\.text).joined())
+    async let s1 = by(one, "computer", ["tabId": a[0], "action": "screenshot"]), s2 = by(two, "computer", ["tabId": c[0], "action": "screenshot"])
+    let shots = await [s1, s2]; check(shots.allSatisfy { !$0.isError && $0.image != nil }, "and take screenshots at once", shots.map(\.text).joined())
+    // Neither sees the other's.
+    var r = await by(one, "tabs_context"); check(r.text.split(separator: "\n").count == 2 && !r.text.contains("Second"), "a session lists only its own tabs", r.text)
+    for (t, more) in [("get_page_text", [:]), ("tabs_close", [:]), ("navigate", ["url": self.a("/form")])] as [(String, [String: Any])] {
+      r = await by(one, t, more.merging(["tabId": c[0]]) { x, _ in x }); check(r.isError && r.text.contains("isn't one Claude can use"), "\(t) is refused on another session's tab", r.text)
+    }
+    r = await by(one, "tabs_create", ["besideTab": c[0]]); check(r.isError, "nor can it open a tab there", r.text)
+    r = await by(one, "safari_windows", ["action": "list"]); check(r.text.contains("Window \(wa):") && !r.text.contains("Window \(wb):"), "nor see its window", r.text)
+    r = await by(one, "safari_windows", ["action": "close", "windowId": wb]); check(r.isError, "nor close it", r.text)
+    r = await by(two, "resize_window", ["tabId": c[0], "width": 640, "height": 480]); check(!r.isError, "each can resize its own", r.text)
+    r = await by(one, "resize_window", ["tabId": a[0], "width": 700, "height": 500]); check(!r.isError, "the first one too", r.text)
+    r = await side("tabs_context"); check(r.text.contains("/article") && r.text.contains("/second"), "the sidebar still sees everything", r.text)
+    // Subagents share a session, so they ask for a window.
+    let sub = await tab(one, ["newWindow": true]), ws = try await window(one, sub); check(ws != wa && ws != wb, "newWindow gives a subagent its own window")
+    let next = await tab(one, ["besideTab": sub]), wn = try await window(one, next); check(wn == ws, "besideTab stays in it", "\(wn) \(ws)")
+    let plain = await tab(one), wp = try await window(one, plain); check(wp == wa, "without it, tabs go to the session's first window", "\(wp) \(wa)")
+    _ = await by(one, "navigate", ["tabId": sub, "url": self.a("/links")]); let found = await by(one, "find", ["tabId": sub, "query": "\"New tab\" link"])
+    r = await by(one, "computer", ["tabId": sub, "action": "left_click", "ref": String(found.text.firstMatch(of: /\[(ref_\w+)\]/)?.1 ?? "")])
+    let link = Int(r.text.firstMatch(of: /Tab (\d+) is now/)?.1 ?? "") ?? -1, wl = try await window(one, link); check(wl == ws, "a new-tab link opens in the same window", r.text)
+    // A tab the user shares is there for every session, and doesn't draw Claude's tabs into the user's window.
+    let all = try await s.ask("windows", [:])["windows"] as? [[String: Any]] ?? [], user = all.first { ![wa, wb, ws].contains(($0["id"] as? NSNumber)?.intValue ?? 0) }, uid = (user?["active"] as? NSNumber)?.intValue ?? -1
+    _ = s.fromExtension(["profile": s.profiles.first!.key, "run": s.profiles.first!.value, "type": "share", "tabId": uid])
+    let l1 = await by(one, "tabs_context"), l2 = await by(two, "tabs_context"); check([l1, l2].allSatisfy { $0.text.contains("shared by the user") }, "a shared tab is there for both", l1.text + l2.text)
+    let near = await tab(two, ["besideTab": uid]), wu = try await window(two, near); check(wu == wb, "a tab beside it opens in the session's own window", "\(wu) \(wb)")
+    _ = s.fromExtension(["profile": s.profiles.first!.key, "run": s.profiles.first!.value, "type": "unshare", "tabId": uid])
+    // The first session ends. Its tabs can be picked up by one other.
+    ended = [one]; r = await by(three, "tabs_context", ["createIfEmpty": true])
+    check(r.text.contains("left open by an earlier session") && !r.text.contains("Second") && r.text.split(separator: "\n").contains { $0.hasSuffix("empty tab") }, "leftover tabs are marked, and a new session still gets its own", r.text)
+    r = await by(three, "get_page_text", ["tabId": a[0]]); check(!r.isError, "which can go on with them", r.text)
+    r = await by(two, "get_page_text", ["tabId": sub]); check(r.isError, "and then has them all to itself", r.text)
+    r = await by(three, "tabs_context"); check(!r.text.contains("earlier session"), "as its own", r.text)
+    // Stop holds for everyone.
+    s.stop(); for w in [two, three] { r = await by(w, "tabs_create"); check(r.isError && r.text.contains("stopped"), "Stop reaches every session", r.text) }
   }
 
   func room() async throws {
@@ -714,6 +780,45 @@ import WebKit
     let cityDark = dark(r); let view = b.windows[0].active!.view
     _ = try await view.evaluateJavaScript("document.querySelectorAll('input').forEach((i) => { if (!['Vienna', 'SHIP'].includes(i.value)) i.value = '' }); 0")
     r = await call("computer", ["tabId": second, "action": "screenshot"]); check(cityDark > 0 && abs(cityDark - dark(r)) < 12, "they look empty", "\(cityDark) \(dark(r))")
+  }
+  /// The test browser's pages are never on screen, like those in a covered Safari window.
+  func dialogs() async throws {
+    try await setUp(); let id = await open("/dialogs"), view = b.windows[0].tabs[0].view
+    let state = try await text(view, "document.visibilityState"); check(state == "hidden", "the page is hidden, or this test proves nothing", state)
+    var r = await click(id, "publish"); check(r.text.contains("Open on the page now: dialog \"Ready to publish?\" [ref_"), "a click reports the dialog it opened", r.text)
+    r = await call("computer", ["tabId": id, "action": "screenshot"])
+    for (x, what) in [(50, "plain"), (250, "keyframes"), (450, "transition"), (650, "script")] { let c = colour(r, x, 250); check((c?.0 ?? 0) > 200 && (c?.1 ?? 255) < 60, "a dialog that appears by \(what) is in the picture", "\(String(describing: c))") }
+    check(r.text.contains("covered"), "says that the window is covered", r.text)
+    let plain = await open("/second"); _ = await call("get_page_text", ["tabId": plain])
+    let marks = try await text(b.windows[0].tabs.last!.view, "String(Object.hasOwn(window, Symbol.for('safari-bridge-drawing')))"); check(marks == "false", "reading changes nothing in a page", marks)
+  }
+
+  func pageWaits() async throws {
+    try await setUp(); let id = await open("/dialogs")
+    func wait(_ more: [String: Any]) async -> ToolResult { await call("computer", more.merging(["tabId": id, "action": "wait"]) { a, _ in a }) }
+    _ = await click(id, "save"); var t = Date(), r = await wait(["until_text": "ALL saved"]); check(!r.isError && -t.timeIntervalSinceNow < 4, "goes on when the text appears", r.text)
+    r = await wait(["until_text_gone": "Saving now"]); check(!r.isError, "and when one is gone", r.text)
+    t = Date(); r = await wait(["until_text": "walrus", "duration": 1]); check(r.isError && r.text.contains("within 1 s") && -t.timeIntervalSinceNow < 3, "gives up in time", r.text)
+    for bad: [String: Any] in [["until_text": "a", "until_url": "b"], ["until_text": ""], ["until_text": "  "], ["until_url": 5]] { r = await wait(bad); check(r.isError, "refuses \(bad)", r.text) }
+    r = await wait(["duration": 0.1]); check(r.text.contains("Waited"), "a plain wait still works", r.text)
+    _ = await click(id, "leave"); r = await wait(["until_url": "/second"]); check(!r.isError && r.text.contains("localhost") && r.text.contains("/second"), "waits for an address", r.text)
+    _ = await call("navigate", ["tabId": id, "url": a("/dialogs")]); s.policy.settings.siteRules["localhost"] = .block
+    _ = await click(id, "leave"); r = await wait(["until_text": "Second page", "duration": 5]); check(r.isError && r.text.contains("blocked"), "but not on a blocked site", r.text)
+    s.policy.settings.siteRules = ["localhost": .ask]; answer = .once; _ = await call("navigate", ["tabId": id, "url": a("/dialogs")]); asked = []
+    _ = await click(id, "leave"); r = await wait(["until_text": "walrus", "duration": 3]); check(asked == ["localhost"], "a new site asks once, not at every look", "\(asked) \(r.text)")
+    s.policy.settings.siteRules = [:]; async let long = wait(["until_text": "walrus", "duration": 20]); try await Task.sleep(for: .milliseconds(400)); t = Date(); s.stop()
+    r = await long; check(r.isError && -t.timeIntervalSinceNow < 1, "Stop ends it", r.text)
+  }
+
+  func prose() async throws {
+    try await setUp(); let id = await open("/prose")
+    for (q, want) in [("otter back", "The otter sleeps on its back all day."), ("beavers dams", "Beavers build dams"), ("lynx seven", "Lynx count: seven"), ("loose", "\"Loose words\""), ("needle", "needle at the end")] {
+      let r = await call("find", ["tabId": id, "query": q]); check(r.text.contains(want) && r.text.split(separator: "\n").count == 3, "finds \(q) once", r.text)
+    }
+    let tree = await call("read_page", ["tabId": id]); check(tree.text.contains(/The otter sleeps \[ref_\w+\]/), "gives paragraphs a ref", tree.text)
+    check(tree.text.contains(/paragraph \[ref_\w+\]\n?/), "and an empty line in an editor", tree.text)
+    let line = await ref(id, "second line"); _ = await call("computer", ["tabId": id, "action": "left_click", "ref": line]); _ = await call("computer", ["tabId": id, "action": "key", "text": "Home"])
+    let r = await call("computer", ["tabId": id, "action": "type", "text": "My "]), after = await page(id); check(after.contains("My Second line") && after.contains("First line"), "typing goes to the line that was clicked", r.text + after)
   }
   /// Counts dark pixels, as a rough measure of how much text a picture shows.
   func dark(_ r: ToolResult) -> Int {

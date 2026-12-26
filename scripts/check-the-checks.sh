@@ -16,6 +16,7 @@ break_it "page may change site before reading" "page moves" Extension/background
 break_it "a tab may change site between listing and use" "open tabs in the sidebar" Extension/background.js ' || new URL(tab.url).origin !== origin) throw new Error("That tab' ') throw new Error("That tab'
 break_it "a page Safari hides counts as an empty tab" "open tabs in the sidebar" Extension/background.js 't.url === "favorites://" && ' '!isPage(t) && '
 break_it "closing the sidebar leaves tabs open in the extension" "open tabs in the sidebar" Extension/background.js 'async drop({ id }) { allowed.delete(id); }' 'async drop({ id }) {}'
+break_it "a tab may open in the user's window" "several agents" Extension/background.js 'if (claudeWindows.has(windowId)) tab =' 'if (windowId) tab ='
 break_it "expired commands still run" "late" Extension/background.js ' || Date.now() > m.expires' ''
 break_it "repeated commands run twice" "late" Extension/background.js 'handled.has(m.id) || ' ''
 break_it "settings page may share any tab" "settings page" Extension/background.js 'async function fromSettings({ type, url, rule, on, who }) {' 'async function fromSettings({ type, url, rule, on, who, tabId }) { if (tabId) clicked = tabId;'
@@ -32,6 +33,8 @@ break_it "no timer wakes the extension" "idle" Extension/background.js 'await br
 break_it "code runs wherever the tab is now" "javascript" Extension/background.js 'if (location.origin !== origin) return { moved: true };
       try' 'try'
 break_it "addresses keep their logins" "network" Extension/page.js 'if (loginWords.test(k) || u.searchParams.get(k).length > 60)' 'if (false)'
+break_it "a covered page draws nothing" "dialogs" Extension/background.js 'if (document.hidden) waiting.set' 'if (false) waiting.set'
+break_it "a picture is taken while a dialog fades in" "dialogs" Extension/page.js 'if (document.hidden) for (const a of moving)' 'if (false) for (const a of moving)'
 break_it "an old ref still works" "form" Extension/page.js 'Number(inDoc) === doc ?' 'true ?'
 for p in $pids; do wait $p; done; pids=()
 
@@ -47,7 +50,10 @@ p,a,b=sys.argv[1:]; s=open(p).read(); assert s.count(a)==1, "text to break not f
     case $r in 0) echo "MISSED: $1"; touch missed;; broken) echo "BROKEN TEST: $1"; touch missed;; *) echo "caught: $1";; esac ) & pids+=($!)
 }
 B=Sources/BridgeCore/BridgeService.swift
-break_swift "other clients see the sidebar's tabs" "open tabs in the sidebar" $B 'tabs.filter { !$0.value.sidebarOnly }' 'tabs'
+break_swift "other clients see the sidebar's tabs" "open tabs in the sidebar" $B '!$0.value.sidebarOnly && (' '('
+break_swift "sessions see each other's tabs" "several agents" $B '($0.value.shared || !isTaken($0.value))' 'true'
+break_swift "a subagent's link opens in another window" "several agents" Sources/BridgeCore/PageTools.swift 'openTab(beside: id)' 'openTab()'
+break_swift "two sessions may go on with the same leftover tabs" "several agents" $B '    adopt(n.intValue)' ''
 break_swift "other clients may take the user's tabs" "open tabs in the sidebar" $B 'if Caller.isSidebar, tabs[n.intValue] == nil' 'if tabs[n.intValue] == nil'
 break_swift "the sidebar lists blocked sites" "open tabs in the sidebar" $B 'case .deny: continue' 'case .deny: lines.append("\(id): \(site)")'
 break_swift "address isn't checked again after a redirect" "blocked" $B 'do { try await authorize(url, "navigate", "open this site", approved: approved) }' 'do { }'
@@ -65,10 +71,12 @@ for p in $pids; do wait $p; done; pids=()
 break_swift "blocked embedded pages are used" "embedded" Sources/BridgeCore/PageTools.swift 'default: leftOut += 1' 'default: leftOut += 1; allowed["\(n)"] = origin'
 break_swift "a click may lead to a blocked site" "links" Sources/BridgeCore/PageTools.swift 'try await stayOnlyIfAllowed(id, url, approved: approved)' ''
 break_swift "a new-tab link skips the rules" "links" Sources/BridgeCore/PageTools.swift 'try await authorize(link, "navigate", "open this site", approved: p.site)' 'p.site'
+break_swift "waiting may follow a page to a blocked site" "waiting for a page" Sources/BridgeCore/PageTools.swift 'try await stayOnlyIfAllowed(id, now, approved: p.site); ' ''
 D=Sources/BridgeCore/DeveloperTools.swift
-break_swift "code runs without asking" "javascript" $B 'special == nil || (special!.mayRemember' 'true || (special!.mayRemember'
+break_swift "code runs without asking" "javascript" $B '?? true: record' '?? true, .allow: record'
 break_swift "code can step outside its function" "javascript" $D 'guard reason.isEmpty else' 'guard true || reason.isEmpty else'
-break_swift "one yes covers all uploads" "uploads" $D 'mayRemember: false' 'mayRemember: true'
+break_swift "always allowing uploads allows code too" "uploads" $B 'case .code: \.scriptSites;' 'case .code: \.uploadSites;'
+break_swift "one yes covers all uploads" "uploads" $B 'case .once: record(' 'case .once: if let special { policy.settings[keyPath: special.kind.sites].insert(site) }; record('
 for p in $pids; do wait $p; done; pids=()
 break_swift "hidden files can be uploaded" "uploads" Sources/BridgeCore/PrivatePath.swift 'if parts.contains(where: { $0.hasPrefix(".") })' 'if false'
 break_swift "a file may be swapped after the yes" "uploads" $D 'let now = try check(file.path)' 'let now = file'

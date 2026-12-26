@@ -57,7 +57,7 @@ Reference: Claude in Chrome 1.0.124 from the Chrome Web Store, publisher Anthrop
 |---|---|---|
 | Chat | Answers stream in, New chat, "Reply to Claude" | Same |
 | Steps | Folded list with the newest step, screenshots inside | Same |
-| Modes | Ask before acting, Act without asking | Same names. Ask covers every click, key, field, address and page code. Looking, scrolling and resizing Claude's own window need no question. For uploads the app asks in its own window every time, so the sidebar doesn't ask twice |
+| Modes | Ask before acting, Act without asking | Same names. Ask covers every click, key, field, address and page code. Looking, scrolling and resizing Claude's own window need no question. For uploads the app asks in its own window, unless the user always allows them on that site, so the sidebar doesn't ask twice |
 | Approval | Allow once, Allow for this chat, Deny | Same. Buttons wake after 0.7 s. Shows the action, and separately what the page calls the element |
 | Stop | Button | Button, Esc or ⌘. From that moment every call is refused |
 | Model | Menu by the message box | Same, listed by Claude Code. The choice is remembered |
@@ -95,9 +95,9 @@ Added in 0.2.0 (`Attachment.swift`). Up to 10 files of 10 MB each, and 20 MB for
   - Links are followed before the check, and after opening a file the app asks macOS what was really opened. A path outside gets the same answer whether or not it exists.
   - Hidden files and Library folders are left out (`PrivatePath`, also used for uploads). The disk, `/Users` and the home folder itself can't be attached.
   - Files that are only in iCloud aren't downloaded for a search, only when Claude reads them.
-  - No question for reading, because the user chose the folder. Uploading a file from it asks as always and shows its path.
+  - No question for reading, because the user chose the folder. Uploading a file from it asks like any upload.
   - The activity list says "Search your folder" and the like, without names.
-  - **The risk:** a hostile page could try to get Claude to look something up in the folder and send it out. Sending needs an address, click, typing or upload, which asks first unless the user chose "Act without asking".
+  - **The risk:** a hostile page could try to get Claude to look something up in the folder and send it out. Sending needs an address, click, typing or upload, which asks first unless the user chose "Act without asking" or, for uploads, always allows them on that site.
 - **Drops** are taken by the whole sidebar (`DropView`). The message box would otherwise turn a dropped file into its path.
 
 ## What Claude Code writes to disk

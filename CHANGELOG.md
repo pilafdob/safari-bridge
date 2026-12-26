@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- **Several agents at once.** Each Claude Code or Codex session gets its own Safari window and sees only its own tabs and those you shared. Subagents of one session can each open a window too
+- **Always allow uploads on a site.** When your Mac asks about an upload, you can choose Always Allow Uploads Here. It covers that exact site and is separate from the yes for code. Take it back in the settings under Uploads
+- **Screenshots show dialogs in a covered window.** Safari pauses animations there, so dialogs that fade in were missing. Clicks there no longer get slower the longer the window is covered
+- Clicks report which dialog is open afterwards
+- `wait` can go on as soon as a text appears or disappears, or the address changes
+- `find` also finds text in paragraphs, lists and tables, and `read_page` gives that text a ref
+- A click in a text editor puts the cursor where it was clicked
+
 ## 0.3.0
 
 - **Codex in the sidebar.** Choose Claude or Codex in the settings. Codex runs from your own installed and signed-in copy, under the same rules, questions and Stop as Claude. Changing it starts a new chat

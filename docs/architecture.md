@@ -35,6 +35,16 @@ The logo is our own bridge, drawn from `design/logo.svg`.
 - Claude only closes windows whose tabs it opened itself. Private windows are left out.
 - Tested in Safari 27.4: `tabs.move` between windows keeps the tab's ID. The code still copes with a new ID.
 
+### Several agents at once
+
+Every Claude Code or Codex session starts its own helper, so the app tells sessions apart by the helper's process ID and start time (`Session` in `Trust.swift`). macOS supplies both, so a program can't claim to be another session.
+
+- **Each session has its own window.** Its first tab opens one, and later tabs and new-tab links go there. Screenshots need the tab in front of its window, so two sessions in one window would get in each other's way.
+- **Sessions don't see each other's tabs.** Tabs the user shared are there for all of them. The sidebar still sees everything the user has open.
+- **When a session ends,** its tabs stay open and are listed for the others as "left open by an earlier session". The first one to use such a tab takes over all of that session's tabs, so a resumed session gets its work back.
+- **Subagents share their session's helper.** Claude Code 2.1.358 sends nothing that tells them apart (tested on 2026-12-26). They ask for a window with `newWindow` in `tabs_create` and stay in it with `besideTab`. They can see each other's tabs, and the instructions tell them to leave those alone. The same goes for any app that runs several chats through one helper.
+- Questions on the Mac still come one at a time, and Stop stops everyone.
+
 ## One tool call
 
 1. The helper connects to the socket, checks the app's signature and sends `{tool, args}`.
@@ -51,13 +61,16 @@ The logo is our own bridge, drawn from `design/logo.svg`.
 - **Password, one-time code and card fields** are never read, filled or shown in a screenshot, even after the page's own "Show password" button.
 - **Screenshots** can only show the tab in front. Claude's own tab is brought to the front of its window. The user's shared tab never is, and the picture is thrown away if the user switches tabs meanwhile.
 - **Who is asking.** Codex and ChatGPT name themselves when they connect, and the helper passes on "codex" or "claude". The app uses it only for the words in questions and on the page. A program could lie about it, so it never decides what is allowed.
+- **Covered windows.** Safari 27.4 reports a page as hidden and draws no frames while another window covers it, so a dialog that fades in stays invisible, in screenshots too. Seen on 2026-12-26 with a test page. Short animations are therefore moved to their end. After each action, before a screenshot and while waiting for text, the extension also calls the page's waiting `requestAnimationFrame` functions, through a fixed script in the page. It is added only to allowed, hidden pages. The page can notice it. A page that kept its own copy of that function from before isn't helped, so the screenshot says when the window is covered. Safari also holds back a covered page's timers more and more (0.4 s, then 1, then 4 and growing, measured on 2026-12-26), so our scripts must not wait on `setTimeout` there: `tick` in `page.js` uses messages.
+- **Dialogs** that are open after a click, key or form change are named in the result, if the page marks them as dialogs.
+- **Waiting** for text or an address checks the site again whenever the tab goes to another one.
 - **"Claude is working here"** shows on the page for 6 seconds after each action.
 
 ### Code, uploads and developer tools
 
 - **`javascript_tool` asks on the Mac first, on every site**, showing the code and warning that code can reach password fields. "Always Allow Code Here" covers that exact site, not its subdomains. The settings page can take it back.
 - **The yes counts only for the site shown.** The code starts by checking the page's address. The app first confirms that the code is one complete function body, so it can't close that function and run past the check.
-- **`file_upload` asks every time** and never offers to remember. Hidden files, hidden folders and Library folders (except iCloud Drive and other cloud storage) are refused. A file is opened only after the yes, and refused if its path has been swapped for a link meanwhile. 10 MB at most. Files attached to the sidebar's chat follow the same question, see [sidebar.md](sidebar.md#attachments). So do files in an attached folder.
+- **`file_upload` asks on the Mac first, on every site**, showing the paths. "Always Allow Uploads Here" covers any file Claude names, on that exact site, not its subdomains. It is separate from the yes for code, and the settings page can take it back. **The risk:** on such a site a hostile page could try to get Claude to upload something else, and no question would show it. The question says so. Hidden files, hidden folders and Library folders (except iCloud Drive and other cloud storage) are refused. These are refused on always-allowed sites too. A file is opened only after the yes, and refused if its path has been swapped for a link meanwhile. 10 MB at most. Files attached to the sidebar's chat follow the same question, see [sidebar.md](sidebar.md#attachments). So do files in an attached folder.
 - **Drop areas:** if the element isn't a file field, the script drops the files on it, but only if the page accepts the drag.
 - **Console recording** adds a fixed script to the page itself, only in tabs where Claude asked for it. The page can notice it or fake messages.
 - **Network requests** come from the browser's own timing list, without changing the page. Values that look like logins are replaced with REDACTED.
@@ -90,4 +103,4 @@ The team is read from the program's own signature, so people building their own 
 
 ## What is stored
 
-In the app group folder: `settings.json` (site rules, sites where code is always allowed, profile, Stop) and `activity.json` (last 1000 entries: time, site, action, outcome). Page content is never written to disk. Stop survives a restart. If the settings file is damaged, Claude stays stopped, because blocks may have been lost.
+In the app group folder: `settings.json` (site rules, sites where code or uploads are always allowed, profile, Stop) and `activity.json` (last 1000 entries: time, site, action, outcome). Page content is never written to disk. Stop survives a restart. If the settings file is damaged, Claude stays stopped, because blocks may have been lost.

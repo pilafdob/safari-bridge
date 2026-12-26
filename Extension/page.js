@@ -142,22 +142,40 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
   function tree({ filter, depth, max, ref: start }) {
     const lines = []; let size = 0, cut = false;
     const add = (level, s) => { const l = "  ".repeat(level) + s; if (cut || size + l.length > max) { cut = true; return; } size += l.length + 1; lines.push(l); };
-    const walk = (node, level) => {
+    const walk = (node, level, listed = false) => {
       if (cut || level > depth) return;
+      // Text gets the ref of its element, once, unless the line above already gave it.
+      let given = listed;
       for (const c of children(node)) {
-        if (c.nodeType === 3) { if (filter !== "interactive" && c.data.trim()) add(level, short(c.data, 500)); continue; }
+        if (c.nodeType === 3) { if (filter !== "interactive" && c.data.trim()) { add(level, short(c.data, 500) + (given ? "" : ` [${ref(node)}]`)); given = true; } continue; }
         if (c.nodeType !== 1 || ["script", "style", "noscript", "template"].includes(c.localName)) continue;
         if (!visible(c) && !isFile(c)) continue;
-        const useful = filter === "interactive" ? actionable(c) && (start || onScreen(c) || isFile(c)) : actionable(c) || (role(c) && !["paragraph", "label"].includes(role(c)));
+        const useful = filter === "interactive" ? actionable(c) && (start || onScreen(c) || isFile(c)) : actionable(c) || (role(c) && !["paragraph", "label"].includes(role(c))) || (c.localName === "p" && c.isContentEditable && !c.textContent.trim());
         if (!useful) { walk(c, level); continue; }
         add(level, describe(c));
         // The name of these already holds their text.
         const leaf = ["select", "textarea"].includes(c.localName) || (["link", "button", "heading", "option"].includes(role(c)) && !c.querySelector("a,button,input,select,textarea,img,[role]") && !root(c));
-        if (!leaf) walk(c, level + 1);
+        if (!leaf) walk(c, level + 1, true);
       }
     };
-    if (start) { const el = byRef(start); add(0, describe(el)); walk(el, 1); } else walk(document.body ?? document.documentElement, 0);
+    if (start) { const el = byRef(start); add(0, describe(el)); walk(el, 1, true); } else walk(document.body ?? document.documentElement, 0);
     return { text: lines.join("\n"), cut };
+  }
+
+  const skipped = new Set(["script", "style", "noscript", "template", "textarea", "select"]);
+  const inline = (el) => getComputedStyle(el).display.startsWith("inline");
+  /// The text an element shows itself, bold words and links in it included, but not the blocks inside it. Empty if an
+  /// element around it already holds this text, or if it has no text of its own.
+  function ownText(el) {
+    const direct = (n) => children(n).some((c) => c.nodeType === 3 && c.data.trim());
+    if (skipped.has(el.localName) || !direct(el) || (inline(el) && el.parentElement && !actionable(el.parentElement) && direct(el.parentElement))) return "";
+    const gather = (n) => children(n).map((c) => c.nodeType === 3 ? c.data : c.nodeType !== 1 || skipped.has(c.localName) || !visible(c) ? "" : c.localName !== "br" && inline(c) ? gather(c) : " ").join("");
+    return gather(el).replace(/\s+/g, " ").trim();
+  }
+  /// The part of a long text that holds the first of the words.
+  function around(text, words) {
+    const low = text.toLowerCase(), at = Math.min(...words.map((w) => low.indexOf(w)).filter((i) => i >= 0)), from = Number.isFinite(at) && at > 100 ? at - 50 : 0;
+    return (from ? "…" : "") + short(text.slice(from));
   }
 
   const fillers = new Set(["the", "a", "an", "to", "for", "of", "in", "on", "with", "and", "or", "that", "containing", "element"]);
@@ -165,11 +183,13 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
     const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !fillers.has(w));
     const found = [];
     for (const el of all()) {
-      if ((!visible(el) && !isFile(el)) || !(actionable(el) || role(el) === "heading" || role(el) === "image" || (el.childElementCount === 0 && el.textContent.trim()))) continue;
-      const line = describe(el), own = role(el) || actionable(el) ? "" : short(el.textContent);
+      if (!visible(el) && !isFile(el)) continue;
+      const named = actionable(el) || ["heading", "image"].includes(role(el)), own = named ? "" : ownText(el);
+      if (!named && !own) continue;
+      const line = describe(el);
       const hay = `${line.replace(/\[ref_\w+\]/, "")} ${own} ${secret(el) ? "" : [el.id, el.getAttribute("name")].join(" ")} ${["input", "textarea", "select"].includes(el.localName) || role(el) === "textbox" ? `input field box ${el.type ?? ""}` : ""}`.toLowerCase();
       const score = words.filter((w) => hay.includes(w)).length;
-      if (score) found.push({ score: score + (actionable(el) ? 0.5 : 0), line: own ? `${line} "${own}"` : line });
+      if (score) found.push({ score: score + (actionable(el) ? 0.5 : 0), line: own ? `${line} "${around(own, words)}"` : line });
     }
     found.sort((a, b) => b.score - a.score);
     const best = Math.floor(found[0]?.score ?? 0);
@@ -178,7 +198,12 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
 
   // ---- Acting ----
 
-  const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+  /// A short pause. Safari holds back a covered page's timers, soon for many seconds, but not its messages.
+  function tick(ms = 0) {
+    if (!document.hidden) return new Promise((r) => setTimeout(r, ms));
+    const end = performance.now() + ms, { port1, port2 } = new MessageChannel();
+    return new Promise((r) => { port1.onmessage = () => { if (performance.now() < end) port2.postMessage(0); else { port1.close(); r(); } }; port2.postMessage(0); });
+  }
   /// Finds what an action is aimed at. A point inside an embedded page is handed on to that page.
   function target({ ref: r, x, y }) {
     let el;
@@ -258,7 +283,13 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
       }
     } finally { removeEventListener("click", catchNewTab); }
     if (times > 1) selectAt(el, x, y, times === 3);
+    else if (!right && el.isConnected && el.isContentEditable) caretAt(el, x, y);
     return { done: describe(el), open };
+  }
+  /// A simulated click doesn't move the text cursor, so typing would go on where it was.
+  function caretAt(el, x, y) {
+    const at = el.ownerDocument.caretRangeFromPoint?.(x, y);
+    if (at && holds(el, at.startContainer)) el.ownerDocument.getSelection().collapse(at.startContainer, at.startOffset);
   }
   function selectAt(el, x, y, line) {
     if (["input", "textarea"].includes(el.localName)) return el.select();
@@ -463,6 +494,29 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
     return { requests: clear ? requests.splice(0) : requests.slice() };
   }
 
+  // ---- Waiting ----
+
+  /// Lets short animations end, such as a dialog fading in. Safari stops them while its window is covered or hidden, and
+  /// the dialog would stay invisible, so there they are moved to their end.
+  async function rest() {
+    for (const end = performance.now() + 700; performance.now() < end; await tick(50)) {
+      const moving = document.getAnimations().filter((a) => a.playState === "running" && a.timeline === document.timeline && a.effect && a.effect.getComputedTiming().endTime - (a.currentTime ?? 0) <= 1500);
+      if (!moving.length) return;
+      if (document.hidden) for (const a of moving) try { a.finish(); } catch {}
+    }
+  }
+  /// After an action: the dialogs now open, so a question the page asks isn't missed.
+  async function after() {
+    await rest();
+    const open = [...all()].filter((el) => visible(el) && (el.localName === "dialog" ? el.open : ["dialog", "alertdialog"].includes(role(el)) || el.getAttribute("aria-modal") === "true"));
+    return { dialogs: open.filter((el) => !open.some((o) => o !== el && holds(el, o))).slice(-3).map((el) => describe(el) + (name(el) ? "" : ` "${short(textOf(el), 100)}"`)) };
+  }
+  async function has({ text: wanted }) {
+    await rest();
+    const flat = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+    return { has: flat(textOf(document.body ?? document.documentElement)).includes(flat(wanted)), ready: document.readyState !== "loading" };
+  }
+
   // ---- Showing the user, and hiding what a screenshot must not contain ----
 
   let sign, fade, label;
@@ -486,6 +540,7 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
   /// Covers secret fields and embedded pages Claude may not see, until `uncover`.
   async function cover({ frames }) {
     uncover({ frames });
+    await rest();
     const set = (el, prop, value) => { const old = [el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)]; el.style.setProperty(prop, value, "important"); undo.push(() => el.style.setProperty(prop, ...old)); };
     for (const el of all()) if (forbidden(el, frames)) {
       covered.add(el);
@@ -495,7 +550,7 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
     if (sign) set(sign, "display", "none");
     // Two frames, so the change is on screen. A hidden page draws none, so don't wait forever.
     await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), tick(300)]);
-    return { width: innerWidth, height: innerHeight };
+    return { width: innerWidth, height: innerHeight, hidden: document.hidden };
   }
   /// `late` means something appeared after covering, so the picture may show it.
   function uncover({ frames }) {
@@ -505,7 +560,7 @@ if (!Object.hasOwn(globalThis, "bridgePage")) Object.defineProperty(globalThis, 
     return { late };
   }
 
-  const actions = { text, tree, find, click, hover, drag, scroll, scrollTo, type, key, form, files, network, cover, uncover };
+  const actions = { text, tree, find, click, hover, drag, scroll, scrollTo, type, key, form, files, network, after, has, cover, uncover };
   return async (action, args, inFrame) => {
     frame = inFrame;
     if (!["cover", "uncover"].includes(action)) showSign(args.who);

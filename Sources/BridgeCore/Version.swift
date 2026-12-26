@@ -2,14 +2,14 @@ import Foundation
 
 /// The one place the version is written. scripts/build.sh reads it from here.
 enum Version {
-  static let current = "0.3.0"
+  static let current = "0.4.0"
 
   /// What the window after an update says about this version. `symbol` is an SF Symbol.
   struct News: Sendable { var symbol: String, title: String, text: String }
   static let news = [
-    News(symbol: "arrow.left.arrow.right", title: "Claude or Codex", text: "Choose in the settings who answers in the sidebar. Both follow the same rules and ask the same questions."),
-    News(symbol: "puzzlepiece.extension", title: "The skill, where you want it", text: "Install it in Claude Code, or in ChatGPT and Codex, from the settings. Remove it there too."),
-    News(symbol: "paperclip", title: "Attach files and folders", text: "Claude reads your files, or finds the right one in a folder, and puts it on a website once you say yes."),
+    News(symbol: "macwindow.on.rectangle", title: "Several agents at once", text: "Each Claude Code or Codex session works in its own Safari window and sees only its own tabs and those you share."),
+    News(symbol: "eye", title: "Sees dialogs behind other windows", text: "Screenshots now show dialogs while Safari is covered, and a click says which dialog it opened."),
+    News(symbol: "paperclip", title: "Always allow uploads on a site", text: "If you choose so when your Mac asks. Take it back in the settings under Uploads."),
   ]
 
   /// Compares number by number, so 0.10 is newer than 0.9. Anything that isn't plain numbers is never newer.

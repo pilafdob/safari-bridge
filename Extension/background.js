@@ -7,16 +7,19 @@ let port;
 // Session storage lives in memory only and is wiped when the extension reloads or Safari quits. That matters: Safari
 // renumbers tabs then, so an ID kept longer could point at a private tab. It does outlast this script, which Safari
 // stops when idle. `run` is kept with it, so the app knows whether these tab IDs still mean the same tabs.
-let run, claudeWindow;
+let run;
+// The windows opened for Claude. Each session has its own, so several can work at once.
+const claudeWindows = new Set();
 // The tab the user last clicked the toolbar button on. The only one the settings page can share.
 let clicked;
 const allowed = new Set();
 // Claude's tabs that haven't been anywhere yet.
 const blank = new Set();
 const ready = (async () => {
-  const s = await browser.storage.session.get(["run", "allowed", "blank", "claudeWindow", "clicked"]);
+  const s = await browser.storage.session.get(["run", "allowed", "blank", "claudeWindows", "clicked"]);
   run = s.run ?? crypto.randomUUID();
-  ({ claudeWindow, clicked } = s);
+  clicked = s.clicked;
+  for (const id of s.claudeWindows ?? []) claudeWindows.add(id);
   if (s.run) {
     const open = new Set((await browser.tabs.query({})).map((t) => t.id));
     for (const id of s.allowed ?? []) if (open.has(id)) allowed.add(id);
@@ -24,7 +27,7 @@ const ready = (async () => {
   }
   await save();
 })();
-function save() { return browser.storage.session.set({ run, allowed: [...allowed], blank: [...blank], claudeWindow: claudeWindow ?? null, clicked: clicked ?? null }); }
+function save() { return browser.storage.session.set({ run, allowed: [...allowed], blank: [...blank], claudeWindows: [...claudeWindows], clicked: clicked ?? null }); }
 
 const profile = browser.storage.local.get("profile").then(async (saved) => {
   if (saved.profile) return saved.profile;
@@ -47,8 +50,6 @@ const hello = async () => tell({ type: "hello", everySite: await browser.permiss
 /// Safari puts the extension to sleep after a while, and the app can't wake it: messages sent then are lost.
 /// So in Claude's profile only, a timer wakes it every 30 seconds to say it's here.
 /// It's set once and then left alone. Setting it again after every message could lose it if Safari stopped the script right then.
-/// Who is working, for the sign on the page.
-let who = "Claude";
 let awake;
 async function stayAwake(on) {
   if (awake === on) return;
@@ -74,13 +75,13 @@ async function onCommand(m) {
   // Safari can deliver a command late or twice. Each runs once, and never after it has expired.
   if (handled.has(m.id) || Date.now() > m.expires) return;
   handled.add(m.id);
-  who = m.who === "Codex" ? "Codex" : "Claude";
   if (handled.size > 500) handled.delete(handled.values().next().value);
   let reply;
   try {
     if (!Object.hasOwn(commands, m.command)) throw new Error("Unknown command.");
     const { tabId } = m.args;
     if (tabId !== undefined && !allowed.has(tabId)) throw new Error("Claude can't use this tab.");
+    if (tabId !== undefined) working.set(tabId, m.who === "Codex" ? "Codex" : "Claude");
     reply = { result: (await commands[m.command](m.args)) ?? {} };
     await save();
   } catch (e) { reply = { error: e?.message ?? String(e) }; }
@@ -91,12 +92,17 @@ const commands = {
   // Claude's tabs start empty, never on an extension page: Safari replaces a tab, ID included, when it goes from one
   // to a website.
   /// `reuse` is for the sidebar: an empty tab the user has open, or else a new tab in the window they're using.
-  async open({ reuse, newWindow }) {
+  /// `beside` lists tabs of the session asking. The first one still in a window of Claude's says where the new tab goes.
+  async open({ reuse, beside = [] }) {
     let tab = reuse ? await besideTheUser() : undefined;
-    if (!tab) tab = claudeWindow == null || newWindow ? undefined : await browser.tabs.create({ windowId: claudeWindow, url: "about:blank", active: true }).catch(() => undefined);
+    for (const id of tab ? [] : beside) {
+      const { windowId } = await browser.tabs.get(id).catch(() => ({}));
+      if (claudeWindows.has(windowId)) tab = await browser.tabs.create({ windowId, url: "about:blank", active: true }).catch(() => undefined);
+      if (tab) break;
+    }
     if (!tab) {
       const w = await browser.windows.create({ url: "about:blank" });
-      claudeWindow = w.id;
+      claudeWindows.add(w.id);
       tab = w.tabs?.[0] ?? (await browser.tabs.query({ windowId: w.id }))[0];
     }
     allowed.add(tab.id); blank.add(tab.id);
@@ -131,7 +137,8 @@ const commands = {
   /// `frames` lists the pages the app allowed: frame number -> the origin it was allowed for.
   async page({ tabId, frames, action, args }) {
     const ids = Object.keys(frames).map(Number).sort((a, b) => a - b);
-    if (["text", "tree", "find", "network"].includes(action) && !args.ref) {
+    if (["text", "tree", "find", "network", "has"].includes(action) && !args.ref) {
+      if (action === "has") await keepDrawing(tabId, frames, ids, 300);
       const pages = await Promise.all(ids.map(async (id) => {
         try { return { frame: id, ...(await inPage(tabId, frames, id, action, args)) }; } catch (e) { if (id === 0) throw e; return undefined; }
       }));
@@ -237,7 +244,7 @@ const commands = {
   },
   async resize({ tabId, width, height }) {
     const { windowId } = await browser.tabs.get(tabId);
-    if (windowId !== claudeWindow) throw new Error("That tab isn't in Claude's window.");
+    if (!claudeWindows.has(windowId)) throw new Error("That tab isn't in Claude's window.");
     const w = await browser.windows.update(windowId, { width, height });
     return { width: w?.width, height: w?.height };
   },
@@ -254,13 +261,14 @@ const commands = {
     const watch = (a) => { if (a.windowId === tab.windowId) switched = true; };
     browser.tabs.onActivated.addListener(watch);
     try {
+      await keepDrawing(tabId, frames, ids, 700);
       const [size] = await each("cover");
       if (!await inFront()) throw new Error("The user switched tabs. Try again.");
       const image = await browser.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 85 });
       // This also fails if a page moved to another site since it was covered.
       if ((await each("uncover")).some((r) => r.late)) throw new Error("The page changed while it was being captured. Try again.");
       if (switched || !await inFront()) throw new Error("The user switched tabs. Try again.");
-      return { image, width: size.width, height: size.height };
+      return { image, width: size.width, height: size.height, hidden: size.hidden };
     } catch (e) { await each("uncover").catch(() => {}); throw e; } finally { browser.tabs.onActivated.removeListener(watch); }
   },
 };
@@ -268,6 +276,8 @@ const commands = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Where Claude last clicked, so typing goes to the same embedded page.
 const focused = new Map();
+// Who is working in each tab, for the sign on the page.
+const working = new Map();
 const isPage = (t) => /^https?:/i.test(t.url ?? "");
 // The address Safari gives its start page. A tab without any address may be a page Safari hides from us, so it doesn't count.
 const isEmpty = (t) => t.url === "favorites://" && !allowed.has(t.id);
@@ -340,7 +350,7 @@ async function inPage(tabId, frames, frameId, action, args) {
   const origin = Object.hasOwn(frames, frameId) ? frames[frameId] : undefined;
   if (origin === undefined) throw new Error("That part of the page belongs to a site Claude can't use.");
   const target = { tabId, frameIds: [frameId] };
-  const run = async () => (await browser.scripting.executeScript({ target, func: callPage, args: [origin, action, { ...args, who }, frameId] }))[0]?.result;
+  const run = async () => (await browser.scripting.executeScript({ target, func: callPage, args: [origin, action, { ...args, who: working.get(tabId) ?? "Claude" }, frameId] }))[0]?.result;
   let r = await run();
   if (r?.load) { await browser.scripting.executeScript({ target, files: ["page.js"] }); r = await run(); }
   if (!r || r.load) throw new Error("Safari doesn't allow the extension on this page. The user can allow it in Safari's extension settings.");
@@ -360,6 +370,7 @@ async function act(tabId, frames, frameId, action, args) {
   if (["type", "key"].includes(action) && Object.hasOwn(frames, focused.get(tabId) ?? 0)) frameId = focused.get(tabId) ?? 0;
   let r;
   for (let i = 0; ; i++) {
+    await keepDrawing(tabId, frames, [frameId], 0);
     r = await inPage(tabId, frames, frameId, action, args);
     if (!r.into) break;
     if (i > 8 || !(r.into.frame > 0)) throw new Error("Claude can't reach into that embedded page by position. Use find or read_page and a ref.");
@@ -368,7 +379,35 @@ async function act(tabId, frames, frameId, action, args) {
   }
   if (action.endsWith("click") || action === "form") focused.set(tabId, frameId);
   if (["click", "key", "type", "form", "drag", "scroll", "files"].includes(action)) await settled(tabId);
+  // A page that has moved on, or closed, has nothing to report here. The app looks at where the tab is now.
+  if (action !== "hover") await keepDrawing(tabId, frames, [frameId], 500);
+  if (["click", "key", "form"].includes(action)) r = { ...r, ...(await inPage(tabId, frames, frameId, "after", {}).catch(() => {})) };
   return r;
+}
+/// Safari draws nothing while its window is covered, and pages wait for the next drawing before they show a dialog. So
+/// after Claude's actions, before a screenshot and while waiting, a covered page's waiting drawing functions are called from
+/// here, until none is left or `ms` is over. A timer in the page won't do: Safari holds those back, soon for many seconds.
+/// This has to live in the page's own world. It changes nothing in a page that is on screen.
+async function keepDrawing(tabId, frames, ids, ms) {
+  const step = (id) => browser.scripting.executeScript({ target: { tabId, frameIds: [id] }, world: "MAIN", args: [frames[id] ?? null], func: (origin) => {
+    if (!document.hidden || (/^https?:$/.test(location.protocol) ? location.origin : self.origin) !== origin) return false;
+    const key = Symbol.for("safari-bridge-drawing");
+    if (!Object.hasOwn(window, key)) {
+      const waiting = new Map(), request = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
+      Object.defineProperty(window, key, { value: waiting });
+      window.requestAnimationFrame = (call) => {
+        const id = request((now) => { waiting.delete(id); call(now); });
+        if (document.hidden) waiting.set(id, () => { cancel(id); call(performance.now()); });
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => { waiting.delete(id); cancel(id); };
+      return true;
+    }
+    const now = [...window[key]]; window[key].clear();
+    for (const [, call] of now) try { call(); } catch (e) { reportError(e); }
+    return now.length > 0;
+  } }).then((r) => r[0]?.result === true, () => false);
+  for (const end = Date.now() + ms; (await Promise.all(ids.map(step))).includes(true) && Date.now() < end;) await sleep(50);
 }
 
 /// Starts a page load and waits for it to finish, up to 25 seconds. A slow page is not an error.
@@ -395,10 +434,10 @@ function loading(tabId, start) {
 
 browser.tabs.onRemoved.addListener(async (tabId) => {
   await ready;
-  blank.delete(tabId); focused.delete(tabId); recorded.delete(tabId);
+  blank.delete(tabId); focused.delete(tabId); recorded.delete(tabId); working.delete(tabId);
   if (allowed.delete(tabId)) { await save(); tell({ type: "closed", tabId }); }
 });
-browser.windows.onRemoved.addListener(async (id) => { await ready; if (id === claudeWindow) claudeWindow = undefined; });
+browser.windows.onRemoved.addListener(async (id) => { await ready; if (claudeWindows.delete(id)) await save(); });
 
 const settingsPage = browser.runtime.getURL("settings.html");
 const isSettings = (t) => t.url?.split(/[?#]/)[0] === settingsPage;
@@ -425,7 +464,7 @@ browser.runtime.onMessage.addListener((m, sender) => {
 async function fromSettings({ type, url, rule, on, who }) {
   await ready;
   const tab = clicked == null ? undefined : await browser.tabs.get(clicked).catch(() => undefined);
-  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts", "autoUpdate", "checkUpdate", "installUpdate", "assistant", "installSkill", "removeSkill"].includes(type)) return {};
+  if (!["show", "useProfile", "share", "unshare", "rule", "stop", "resume", "askNewSites", "clearLog", "forgetScripts", "forgetUploads", "autoUpdate", "checkUpdate", "installUpdate", "assistant", "installSkill", "removeSkill"].includes(type)) return {};
   if (["share", "unshare"].includes(type)) {
     if (!tab) throw new Error("That tab is closed.");
     if (type === "share" && tab.incognito) throw new Error("Private tabs can't be shared.");

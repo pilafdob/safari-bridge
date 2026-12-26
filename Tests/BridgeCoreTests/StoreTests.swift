@@ -8,7 +8,7 @@ import Testing
   deinit { try? FileManager.default.removeItem(at: folder) }
 
   @Test func settingsAndStopSurviveARestart() {
-    let saved = Saved(settings: Settings(siteRules: ["bank.com": .block], askNewSites: true, profile: "p"), stopped: true)
+    let saved = Saved(settings: Settings(siteRules: ["bank.com": .block], askNewSites: true, profile: "p", scriptSites: ["a.com"], uploadSites: ["b.com"]), stopped: true)
     Store(folder).save(saved)
     #expect(Store(folder).load() == saved)
   }

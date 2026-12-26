@@ -4,7 +4,7 @@ Opens tabs in Claude's window and closes them again. Run it once more after rest
 Usage: Tests/safari.py [--share | --idle | --ask]   --share also waits for you to share a tab with the toolbar button.
 --ask only checks page code and uploads, and needs you to click Allow Once three times.
 --idle only checks that a tab still works after 150 s without use, because Safari puts extensions to sleep after about 2 minutes."""
-import re, subprocess, sys, tempfile, time
+import re, subprocess, sys, tempfile, threading, time
 from os.path import abspath, dirname, join
 here = dirname(abspath(__file__)); sys.path.insert(0, here); sys.dont_write_bytecode = True
 import helper as t
@@ -14,6 +14,15 @@ site = subprocess.Popen(["node", join(here, "fixtures/server.mjs")], stdin=subpr
 port = site.stdout.readline().strip(); A = f"http://127.0.0.1:{port}"; L = f"http://localhost:{port}"
 h = t.Helper(); h.ask("initialize", {"protocolVersion": "2025-06-18"})
 mine = []
+def reds(jpeg):
+    """Whether each of the four boxes on /dialogs is red. The window is 800 wide, so a picture's pixel is a page's."""
+    with tempfile.TemporaryDirectory() as d:
+        open(join(d, "a.jpg"), "wb").write(jpeg); subprocess.run(["sips", "-s", "format", "bmp", join(d, "a.jpg"), "--out", join(d, "a.bmp")], capture_output=True, check=True); b = open(join(d, "a.bmp"), "rb").read()
+    n = lambda at, size=4: int.from_bytes(b[at:at + size], "little", signed=size == 4)
+    start, width, height, each = n(10), n(18), n(22), n(28, 2) // 8; row = (width * each + 3) // 4 * 4
+    def red(x, y):
+        at = start + (height - 1 - y if height > 0 else y) * row + x * each; blue, green, r = b[at:at + 3]; return r > 200 and green < 60 and blue < 60
+    return [red(x, 250) for x in (50, 250, 450, 650)]
 def new_tab():
     text, err = h.tool("tabs_create"); m = re.search(r"\d+", text)
     if err or not m: print("STOPPED:", text); sys.exit(2)
@@ -79,6 +88,36 @@ try:
     go(tab, A + "/links"); text, err = click(tab, '"New tab" link'); m = re.search(r"Tab (\d+) is now", text)
     if m: mine.append(int(m[1]))
     check("a new-tab link opens as Claude's tab", m and "Title: Article" in text, text)
+    # A covered window: Safari draws nothing there and holds back the page's timers.
+    text, _ = h.tool("tabs_create", {"newWindow": True}); lid = int(re.search(r"\d+", text)[0]); mine.append(lid)
+    text, _ = h.tool("safari_windows", {"action": "list"}); under, over = (int(re.search(rf"Window (\d+):[^\n]*Tabs: [^\n]*\b{i}\b", text)[1]) for i in (tab, lid))
+    for w, left, width in ((under, 100, 800), (over, 80, 900)): h.tool("safari_windows", {"action": "resize", "windowId": w, "left": left, "top": 80 if w == under else 60, "width": width, "height": 600 if w == under else 700})
+    h.tool("safari_windows", {"action": "show_tab", "tabId": tab}); go(tab, A + "/dialogs")
+    h.tool("safari_windows", {"action": "show_tab", "tabId": lid}); time.sleep(12)
+    start = time.time(); text, _ = click(tab, "publish"); check(f"clicks in a window that has been covered for a while ({time.time()-start:.1f} s)", "Ready to publish?" in text and time.time() - start < 4, text)
+    start = time.time(); text, err = do(tab, "screenshot"); took = time.time() - start; seen = reds(h.image) if h.image else []
+    # Safari decides whether it counts as covered, and sometimes says no. The dialogs have to be there either way.
+    check(f"and its picture shows every dialog ({took:.1f} s, Safari says {'covered' if 'covered' in text else 'visible'})", not err and seen == [True] * 4 and took < 4, f"{seen} {text}")
+    if "--save-covered" in sys.argv and h.image: open(sys.argv[sys.argv.index("--save-covered") + 1], "wb").write(h.image)  # test site only
+    h.tool("tabs_close", {"tabId": lid}); mine.remove(lid)
+    # A second session at the same time: its own helper, its own window.
+    h2 = t.Helper(); h2.ask("initialize", {"protocolVersion": "2025-06-18"}); theirs = []
+    try:
+        for _ in range(2): text, err = h2.tool("tabs_create"); theirs.append(int(re.search(r"\d+", text)[0]))
+        go(tab, A + "/article"); start = time.time(); got = {}
+        def work(who, helper, i, path):
+            helper.tool("navigate", {"tabId": i, "url": A + path}); got[who] = helper.tool("get_page_text", {"tabId": i})[0]; got[who + " shot"] = (helper.tool("computer", {"tabId": i, "action": "screenshot"}), helper.image)
+        both = [threading.Thread(target=work, args=a) for a in (("one", h, tab, "/article"), ("two", h2, theirs[0], "/second"))]
+        [x.start() for x in both]; [x.join() for x in both]
+        check(f"two sessions work at the same time ({time.time()-start:.1f} s)", "Walruses" in got["one"] and "Second page" in got["two"] and got["one shot"][1] and got["two shot"][1], got.get("one shot", [""])[0])
+        one, two = (x.tool("safari_windows", {"action": "list"})[0] for x in (h, h2)); ids = [set(re.findall(r"^Window (\d+):", x, re.M)) for x in (one, two)]
+        check("each in a window of its own", ids[0] and len(ids[1]) == 1 and not ids[0] & ids[1], one + two)
+        check("and neither can use the other's tabs", read(theirs[0])[1] and h2.tool("get_page_text", {"tabId": tab})[1] and str(theirs[0]) + ":" not in h.tool("tabs_context")[0])
+        text, _ = h2.tool("tabs_create", {"newWindow": True}); theirs.append(int(re.search(r"\d+", text)[0])); text, _ = h2.tool("tabs_create", {"besideTab": theirs[-1]}); theirs.append(int(re.search(r"\d+", text)[0]))
+        text, _ = h2.tool("safari_windows", {"action": "list"}); check("a subagent gets its own window and stays in it", re.search(rf"Tabs: {theirs[2]}[^\n]*, {theirs[3]}", text), text)
+    finally:
+        for i in theirs: h2.tool("tabs_close", {"tabId": i})
+        h2.end()
     if "--share" in sys.argv:
         print(f"  Open {A}/second in your own window, click the Cablespan button and share the tab. Waiting up to 2 minutes."); found = None
         for _ in range(120):

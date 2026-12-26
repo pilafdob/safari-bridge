@@ -22,6 +22,9 @@ check "same team, unknown program is refused" "$($d/other $TEAM call-unchecked $
 check "right name, wrong signature is refused" "$($d/fake $TEAM call-unchecked $sock hi)" "refused:*"
 check "the app itself isn't a client" "$($d/app $TEAM call-unchecked $sock hi)" "refused:*"
 check "a second app can't take over the socket" "$($d/app $TEAM serve $sock < /dev/null 2>&1)" "*system?48?*"
+check "each helper is a session of its own" "$($d/helper $TEAM call $sock session)" "me true false"
+check "which ends with its process" "$($d/helper $TEAM call $sock session)" "me true false"
+check "the extension isn't a session" "$($d/ext $TEAM call $sock session)" "0 false false"
 $d/helper $TEAM hangup $sock wait; sleep 0.4
 check "hanging up cancels the request" "$(<$d/out)" "*cancelled*"
 check "no network port" "$(lsof -nP -a -p $pids[1] -i 2>/dev/null)" ""

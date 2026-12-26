@@ -32,7 +32,7 @@ func scene(_ n: String) -> URL { URL(string: root.appendingPathComponent("design
 // The real settings page, with made-up settings instead of the app's answer.
 let settings = """
   window.browser = { runtime: { getManifest: () => ({ name: "Cablespan" }), onMessage: { addListener() {} }, sendMessage: async () => ({ ok: true, isClaudeProfile: true, stopped: false, tab: "private", site: "larchlake.example", askNewSites: true,
-    rules: { "larchlake.example": "allow", "mybank.example": "block", "mail.example": "ask" }, scriptSites: [], assistant: "claude", skills: { claude: { kind: "installed", version: "0.3.0" }, codex: { kind: "none" } }, update: { kind: "current" }, version: "0.3.0", autoUpdate: true,
+    rules: { "larchlake.example": "allow", "mybank.example": "block", "mail.example": "ask" }, scriptSites: [], uploadSites: [], assistant: "claude", skills: { claude: { kind: "installed", version: "0.3.0" }, codex: { kind: "none" } }, update: { kind: "current" }, version: "0.3.0", autoUpdate: true,
     log: [["18:05", "file_upload", "allowed once"], ["18:04", "form_input", "allowed"], ["18:04", "form_input", "allowed"], ["18:03", "get_page_text", "allowed"], ["18:02", "javascript_tool", "refused by user"]].map(([t, action, outcome]) => ({ time: `2026-03-02T${t}:00`, site: "larchlake.example", action, outcome })) }) },
     permissions: { contains: async () => true } };
   """

@@ -9,7 +9,7 @@ Cablespan is a free, open-source Mac app that runs on your computer. **Its devel
 - **To Anthropic, through Claude.** When you ask Claude something, it receives your message, the files you attach to it, the location of a folder you attach and the names and contents of files Claude looks at in it, and what it reads to answer: page text, page structure, screenshots, and the titles and addresses of tabs it may see. This goes through your own Claude Code or Claude app, under your account and [Anthropic's terms](https://www.anthropic.com/legal). What Anthropic keeps, and for how long, depends on your account and its settings.
 - **To OpenAI instead, if you choose Codex for the sidebar.** The same things then go through your own Codex, under your account and [OpenAI's terms](https://openai.com/policies/). The same goes for ChatGPT and Codex if you install the skill there and they use Safari. Otherwise nothing goes to OpenAI.
 - **To GitHub, when looking for updates.** Once a day, and when you click **Check for updates**, the app asks GitHub for the newest version. GitHub sees your internet address, as with any visit. You can turn off the daily check in the settings.
-- **To websites.** What Claude does on a page, such as sending a form, reaches that website as if you had done it. An uploaded file arrives as it is, including hidden details such as where a photo was taken. Your Mac asks before each upload.
+- **To websites.** What Claude does on a page, such as sending a form, reaches that website as if you had done it. An uploaded file arrives as it is, including hidden details such as where a photo was taken. Your Mac asks before each upload, unless you always allow uploads on that site.
 
 ## What Claude can see
 

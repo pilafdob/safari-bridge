@@ -9,6 +9,8 @@ struct Settings: Codable, Equatable {
   var profile: String?
   /// Sites where the user always lets Claude run its own code. Exact names only, never subdomains.
   var scriptSites: Set<String> = []
+  /// Sites where the user always lets Claude upload files. Exact names only, never subdomains.
+  var uploadSites: Set<String> = []
   /// Whether the app asks GitHub once a day for a newer version.
   var autoUpdate = true
   /// Who answers in the sidebar.
@@ -20,6 +22,7 @@ extension Settings {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     siteRules = try c.decode([String: SiteRule].self, forKey: .siteRules); askNewSites = try c.decode(Bool.self, forKey: .askNewSites)
     profile = try c.decodeIfPresent(String.self, forKey: .profile); scriptSites = try c.decodeIfPresent(Set<String>.self, forKey: .scriptSites) ?? []
+    uploadSites = try c.decodeIfPresent(Set<String>.self, forKey: .uploadSites) ?? []
     autoUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoUpdate) ?? true
     assistant = (try c.decodeIfPresent(String.self, forKey: .assistant)).flatMap(Assistant.init) ?? .claude
   }

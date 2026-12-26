@@ -42,7 +42,7 @@ import SwiftUI
 struct ApprovalView: View {
   let q: Question, done: (Approval) -> Void
   @ObservedObject var wait: Wait
-  private var remembers: Bool { q.special?.mayRemember ?? true }
+  private var always: String { switch q.special?.kind { case .code: "Always Allow Code Here"; case .files: "Always Allow Uploads Here"; case nil: "Always Allow" } }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -56,10 +56,10 @@ struct ApprovalView: View {
         .frame(height: min(200, 34 + 17 * CGFloat(special.detail.count / 45 + special.detail.split(separator: "\n").count - 1)))
         .background(.quaternary, in: .rect(cornerRadius: 6))
       }
-      Text((q.special?.warning ?? "\(q.who) would use your login on this site.") + (remembers ? " \"Always Allow\" can be changed in \(Product.name)'s settings in Safari." : ""))
+      Text((q.special?.warning ?? "\(q.who) would use your login on this site.") + " \"Always Allow\" can be changed in \(Product.name)'s settings in Safari.")
         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       HStack {
-        if remembers { Button(q.special == nil ? "Always Allow" : "Always Allow Code Here") { done(.always) } }
+        Button(always) { done(.always) }
         Spacer()
         Button("Allow Once") { done(.once) }
         Button("Deny") { done(.deny) }.keyboardShortcut(.cancelAction)

@@ -25,6 +25,8 @@ This is the app's only own network request. It sends nothing about the user beyo
 2. Run `scripts/check.sh`, commit and push.
 3. `scripts/release.sh --publish` builds the app, checks its logo and creates the release.
 
+**Until there is a Developer ID certificate, publish the source only** (as for 0.4.0), without step 3: the download would be blocked on other Macs and shows the name in the maker's certificate. Create the release with `gh release create` and no file. The app's daily check then stays quiet, and **Check for updates** says there is no usable download.
+
 ## The GitHub page
 
 | | |

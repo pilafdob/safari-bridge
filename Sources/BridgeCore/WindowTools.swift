@@ -16,7 +16,7 @@ enum Layout: String {
   }
 }
 
-/// Safari's windows. The sidebar may arrange the user's. Other clients only get windows that hold nothing but Claude's own tabs.
+/// Safari's windows. The sidebar may arrange the user's. Other clients only get windows that hold nothing but tabs of their own.
 extension BridgeService {
   struct SafariWindow { var id: Int, frame: CGRect, state: String, focused: Bool, tabs: [Int], active: Int? }
 
@@ -62,7 +62,7 @@ extension BridgeService {
       let r = try await change(["do": action, "tabIds": [id]])
       if action == "duplicate" {
         guard let copy = (r["tabId"] as? NSNumber)?.intValue else { throw Failure("Safari didn't copy the tab.") }
-        tabs[copy] = Tab(shared: false, sidebarOnly: Caller.isSidebar); return "Tab \(copy) is a copy of tab \(id)."
+        tabs[copy] = newTab(); return "Tab \(copy) is a copy of tab \(id)."
       }
       return ["show_tab": "Tab \(id) is in front now.", "reload": "Tab \(id) was reloaded.", "reader": "Reader was switched for tab \(id). Not every page has a reader view."][action]!
     default: throw Failure("Unknown action. Use list, open, move_tabs, arrange, resize, minimize, restore, close, show_tab, reload, duplicate or reader.")

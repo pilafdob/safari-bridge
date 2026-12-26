@@ -16,7 +16,7 @@ extension BridgeService {
     let code = try string(args, "text"), body = try Script.body(code)
     let (url, _) = try await tabInfo(id)
     guard let url else { throw Failure("Tab \(id) is empty. Use navigate first.") }
-    let site = try await authorize(url, "javascript_tool", "run its own code on this site", special: Special(warning: Self.scriptWarning, detail: code, mayRemember: true))
+    let site = try await authorize(url, "javascript_tool", "run its own code on this site", special: Special(kind: .code, warning: Self.scriptWarning, detail: code))
     // The extension refuses if the tab has moved to another site since the user was asked.
     let r = try await ask("script", ["tabId": id, "origin": Self.origin(url), "code": body])
     let moved = try await whereabouts(id, from: url, approved: site)
@@ -35,8 +35,8 @@ extension BridgeService {
     guard let url else { throw Failure("Tab \(id) is empty. Use navigate first.") }
     let many = files.count == 1 ? "a file" : "\(files.count) files"
     _ = try await authorize(url, "file_upload", "give this site \(many) from your Mac",
-                            special: Special(warning: "The site can keep whatever it receives.", detail: files.map(\.shown).joined(separator: "\n"), mayRemember: false))
-    // Read only now, so nothing is opened unless the user agreed.
+                            special: Special(kind: .files, warning: "The site can keep whatever it receives. If you always allow uploads, \(who) can give this site other files from your Mac without showing you.", detail: files.map(\.shown).joined(separator: "\n")))
+    // Read only now, so nothing is opened unless the user agreed, now or for every upload to this site.
     let contents = try await Task.detached { try Upload.read(files) }.value
     let p = try await allowedPages(id, "file_upload", "read this page")
     guard Self.origin(p.url) == Self.origin(url) else { throw Failure("The page moved to another site, so nothing was uploaded.") }
@@ -137,7 +137,7 @@ enum Script {
   }
 }
 
-/// Files Claude may offer to upload. The user sees the real path before anything is read.
+/// Files Claude may offer to upload. If the user is asked, they see the real path before anything is read.
 enum Upload {
   static let limit = 10 << 20
 

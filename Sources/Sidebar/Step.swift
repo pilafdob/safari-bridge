@@ -34,7 +34,7 @@ struct Step: Identifiable, Equatable {
   static func name(_ tool: String) -> String? { tool.hasPrefix(ClaudeCode.toolPrefix) ? String(tool.dropFirst(ClaudeCode.toolPrefix.count)) : nil }
 
   /// Calls the sidebar lets through without a question: those that only look, those about Claude's own window and empty
-  /// tabs, uploads, for which the app itself asks every time and shows the paths, and reading in a folder the user attached. Anything unknown needs a question.
+  /// tabs, uploads, for which the app itself asks unless the user always allows them on that site, and reading in a folder the user attached. Anything unknown needs a question.
   static func needsNoQuestion(_ tool: String, _ input: [String: Any]) -> Bool {
     switch name(tool) {
     case "tabs_context", "tabs_create", "tabs_close", "get_page_text", "read_page", "find", "read_console_messages", "read_network_requests", "resize_window", "file_upload", "attached_folder": true

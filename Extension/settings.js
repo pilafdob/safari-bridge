@@ -32,8 +32,10 @@ async function act(type, more = {}) {
   const sites = Object.keys(s.rules).sort();
   $("rules").replaceChildren(...sites.map((site) => row([site, ruleMenu(site, s.rules[site]), button("Remove", () => act("rule", { url: `https://${site}/` }), `Remove the rule for ${site}`)])));
   $("noRules").hidden = sites.length > 0;
-  show("scripts", s.scriptSites.length);
-  $("scriptSites").replaceChildren(...s.scriptSites.map((site) => row([site, button("Ask again", () => act("forgetScripts", { url: `https://${site}/` }), `Ask again on ${site}`)])));
+  for (const [section, list, forget, what] of [["scripts", "scriptSites", "forgetScripts", "code"], ["uploads", "uploadSites", "forgetUploads", "uploads"]]) {
+    show(section, s[list].length);
+    $(list).replaceChildren(...s[list].map((site) => row([site, button("Ask again", () => act(forget, { url: `https://${site}/` }), `Ask again about ${what} on ${site}`)])));
+  }
   $("skills").replaceChildren(...[["claude", "Claude Code"], ["codex", "ChatGPT and Codex"]].map(([id, name]) => {
     const { kind, version } = s.skills[id] ?? { kind: "missing" }, li = row([name]);
     const status = { checking: "Checking…", working: "Working…", missing: "not found on this Mac", none: "not installed", failed: "That didn't work. Try again.", installed: `version ${version}`, old: `version ${version} is older than the app` }[kind];

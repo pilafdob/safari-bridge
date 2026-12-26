@@ -40,6 +40,16 @@ const pages = {
     <div style="position:absolute;left:0;top:200px;width:100px;height:100px;background:#f00" onclick="document.title='red at '+event.clientX+','+event.clientY"></div>
     <div id=over style="position:absolute;left:200px;top:200px;width:100px;height:40px" onmouseover="this.textContent='hovered'">hover me</div>
     <input type=range aria-label=Volume min=0 max=100 value=0 style="position:absolute;left:400px;top:200px;width:200px;margin:0">`),
+  // Dialogs that fade in the ways sites do it: all but the first stay invisible if the browser draws no frames.
+  "/dialogs": (req) => page("Dialogs", `<style>body { margin: 0 } .d { position: fixed; top: 200px; width: 100px; height: 100px } @keyframes in { from { opacity: 0 } } .key { animation: in .3s both } .fade { opacity: 0; transition: opacity .3s } .fade.on { opacity: 1 }</style>
+    <button id=go>Publish</button><button onclick="setTimeout(() => { later.textContent = 'All  <b>saved</b>'; later.innerHTML = later.textContent }, 900)">Save</button><button onclick="setTimeout(() => location.href = '${other(req, "/second")}', 500)">Leave</button><p id=later>Saving now</p><script>
+    const add = (x, colour, kind) => { const d = document.createElement("div"); d.className = "d " + kind; d.style.left = x + "px"; d.style.background = colour; document.body.append(d); return d; };
+    go.onclick = () => { add(0, "#f00", ""); add(200, "#f00", "key");
+      const t = add(400, "#f00", "fade"); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add("on")));
+      const j = add(600, "#f00", ""), from = performance.now(), step = () => { const p = Math.min(1, (performance.now() - from) / 300); j.style.opacity = p; if (p < 1) requestAnimationFrame(step); }; j.style.opacity = 0; requestAnimationFrame(step);
+      t.setAttribute("role", "dialog"); t.setAttribute("aria-label", "Ready to publish?"); };</script>`),
+  "/prose": () => page("Prose", `<p>The otter sleeps <b>on its back</b> all day.</p><ul><li>Beavers build dams</li></ul><table><tr><td>Lynx count: seven</td></tr></table><div>Loose words <p>Inner block</p></div>
+    <p>${"filler ".repeat(60)}needle at the end</p><div contenteditable aria-label=Draft><p>First line</p><p>Second line</p><p><br></p></div>`),
   "/upload": () => page("Upload", `<label for=one>Choose photo</label><input type=file id=one style="display:none"><input type=file id=many multiple aria-label="Many files"><button id=zone>Drop zone</button><button>Plain</button><p id=got></p><script>
     zone.ondragover = (e) => e.preventDefault(); zone.ondrop = (e) => { e.preventDefault(); got.textContent = "dropped " + [...e.dataTransfer.files].map((f) => f.name + "|" + f.size).join(";"); };
     for (const i of [one, many]) i.onchange = async () => { got.textContent = (await Promise.all([...i.files].map(async (f) => f.name + "|" + f.type + "|" + f.size + "|" + (f.size < 100 ? await f.text() : "")))).join(";"); };</script>`),

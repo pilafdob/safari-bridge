@@ -6,7 +6,14 @@ struct ToolResult: Equatable { var text: String; var isError = false; var image:
 enum Approval { case deny, once, always }
 
 /// Something that needs the user's yes even on a site Claude may use. `detail` is the exact code or files.
-struct Special { var warning: String, detail: String, mayRemember: Bool }
+struct Special {
+  enum Kind {
+    case code, files
+    /// The sites where the user always allows this kind. A yes for one kind never covers the other.
+    var sites: WritableKeyPath<Settings, Set<String>> { switch self { case .code: \.scriptSites; case .files: \.uploadSites } }
+  }
+  var kind: Kind, warning: String, detail: String
+}
 struct Question { var site: String, action: String, special: Special?, who = Assistant.claude.name }
 
 struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var action: String; var outcome: String }
@@ -43,7 +50,10 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
 
   /// `scale` turns page pixels into the pixels of the last screenshot Claude saw.
   /// `shared` is a tab of the user's. `sidebarOnly` tabs don't exist for Claude Code or other apps.
-  struct Tab { var shared: Bool; var scale = 1.0; var sidebarOnly = false }
+  /// `owner` is the session that opened it. Other sessions don't see the tab while that one is running.
+  struct Tab { var shared: Bool; var scale = 1.0; var sidebarOnly = false; var owner: Session? }
+  var isRunning: (Session) -> Bool = { $0.isRunning }
+  private var opening: Task<Int, Error>?
   /// Tabs Claude may use. Valid for one run of the extension only, because Safari renumbers tabs when it reloads.
   var tabs: [Int: Tab] = [:]
   private var run: String?
@@ -82,11 +92,12 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "tabs_context":
       try requireProfile()
       if Caller.isSidebar { return try await describeOpenTabs() }
-      if mine.isEmpty, args["createIfEmpty"] as? Bool == true { _ = try await openTab() }
+      if !mine.contains(where: { $0.value.shared }), own.isEmpty, args["createIfEmpty"] as? Bool == true { _ = try await openTab() }
       return try await describeTabs()
     case "tabs_create":
       try requireProfile()
-      let id = try await openTab()
+      let beside = args["besideTab"] == nil ? nil : try await ownedTab(["tabId": args["besideTab"]!])
+      let id = try await openTab(newWindow: args["newWindow"] as? Bool ?? false, beside: beside)
       record("", tool, "done")
       return "Opened tab \(id)."
     case "tabs_close":
@@ -145,13 +156,13 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   }
 
   /// Returns the site once the user's rules, or the user, allow it. `approved` is a site already allowed for this same call.
-  /// `special` always needs its own yes, unless the user chose to remember one for this exact site.
+  /// `special` always needs its own yes, unless the user always allows that kind on this exact site.
   @discardableResult
   func authorize(_ url: URL, _ tool: String, _ purpose: String, approved: String? = nil, special: Special? = nil) async throws -> String {
     let site = PolicyEngine.site(of: url) ?? ""
     while true {
       switch policy.decide(url) {
-      case .allow where special == nil || (special!.mayRemember && policy.settings.scriptSites.contains(site)): record(site, tool, "allowed"); return site
+      case .allow where special.map { policy.settings[keyPath: $0.kind.sites].contains(site) } ?? true: record(site, tool, "allowed"); return site
       case .deny(let why): record(site, tool, "refused"); throw Failure(why)
       case .ask where special == nil && site == approved: return site
       case .ask, .allow:
@@ -166,10 +177,10 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
         if case .deny(let why) = policy.decide(url) { record(site, tool, "refused"); throw Failure(why) }
         switch answer {
         case .deny: record(site, tool, "refused by user"); throw Failure("The user didn't allow this on \(site).")
-        case .always where special?.mayRemember == true: policy.settings.scriptSites.insert(site); record(site, tool, "always allowed")
-        case .always where special != nil: record(site, tool, "allowed once")
         case .once: record(site, tool, "allowed once")
-        case .always: policy.settings.siteRules[site] = .allow; record(site, tool, "always allowed")
+        case .always:
+          if let special { policy.settings[keyPath: special.kind.sites].insert(site) } else { policy.settings.siteRules[site] = .allow }
+          record(site, tool, "always allowed")
         }
         return site
       }
@@ -177,7 +188,17 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   }
 
   /// The tabs the client asking now may use.
-  var mine: [Int: Tab] { Caller.isSidebar ? tabs : tabs.filter { !$0.value.sidebarOnly } }
+  var mine: [Int: Tab] { Caller.isSidebar ? tabs : tabs.filter { !$0.value.sidebarOnly && ($0.value.shared || !isTaken($0.value)) } }
+  /// Whether another session that is still running opened this tab.
+  private func isTaken(_ tab: Tab) -> Bool { tab.owner != Caller.session && tab.owner.map(isRunning) == true }
+  /// The tabs this very session opened, oldest first.
+  private var own: [Int] { tabs.filter { !$0.value.shared && $0.value.sidebarOnly == Caller.isSidebar && $0.value.owner == Caller.session }.keys.sorted() }
+  func newTab() -> Tab { Tab(shared: false, sidebarOnly: Caller.isSidebar, owner: Caller.session) }
+  /// Whoever goes on with a tab that an ended session left open gets all of that session's tabs, so two never share its window.
+  private func adopt(_ id: Int) {
+    guard !Caller.isSidebar, let tab = tabs[id], !tab.shared, tab.owner != Caller.session else { return }
+    for (other, t) in tabs where !t.shared && !t.sidebarOnly && t.owner == tab.owner { tabs[other]?.owner = Caller.session }
+  }
 
   // MARK: The user's open tabs, for the sidebar only
 
@@ -215,7 +236,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     var lines: [String] = []
     for id in mine.keys.sorted() {
       guard let tab = tabs[id] else { continue }
-      let shared = tab.shared ? " (shared by the user)" : ""
+      let shared = tab.shared ? " (shared by the user)" : tab.owner != Caller.session ? " (left open by an earlier session)" : ""
       let url: URL?, title: String
       do { (url, title) = try await tabInfo(id) }
       catch let e as Failure { lines.append("\(id): \(e.message)\(shared)"); continue }
@@ -229,10 +250,19 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     return lines.joined(separator: "\n")
   }
 
-  func openTab(newWindow: Bool = false) async throws -> Int {
-    let r = try await ask("open", ["reuse": Caller.isSidebar && !newWindow, "newWindow": newWindow])
+  /// Opens a tab in this session's own window, which is made if there is none. `beside` picks the window of that tab, if it's one of Claude's.
+  /// One at a time, so several calls at once don't each find no window yet.
+  func openTab(newWindow: Bool = false, beside: Int? = nil) async throws -> Int {
+    let before = opening, task = Task { _ = try? await before?.value; return try await openNow(newWindow, beside) }
+    opening = task
+    return try await task.value
+  }
+  private func openNow(_ newWindow: Bool, _ beside: Int?) async throws -> Int {
+    try refuseIfStopped()
+    let near = newWindow ? [] : (beside.map { [$0] } ?? []) + own
+    let r = try await ask("open", ["reuse": Caller.isSidebar && !newWindow, "beside": near])
     guard let id = (r["tabId"] as? NSNumber)?.intValue else { throw Failure("Safari didn't open a tab.") }
-    tabs[id] = Tab(shared: false, sidebarOnly: Caller.isSidebar)
+    tabs[id] = newTab()
     return id
   }
 
@@ -254,6 +284,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
       tabs[n.intValue] = Tab(shared: true, sidebarOnly: true)
     }
     guard mine[n.intValue] != nil else { throw Failure("Tab \(n.intValue) isn't one Claude can use. Use tabs_context to see the ones it can.") }
+    adopt(n.intValue)
     return n.intValue
   }
 
@@ -266,7 +297,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
   func record(_ site: String, _ action: String, _ outcome: String) { log(LogEntry(site: site, action: action, outcome: outcome)) }
 
   /// Who is asking, for the words the user sees.
-  private var who: String { (Caller.isSidebar ? policy.settings.assistant : Caller.client.flatMap(Assistant.init) ?? .claude).name }
+  var who: String { (Caller.isSidebar ? policy.settings.assistant : Caller.client.flatMap(Assistant.init) ?? .claude).name }
 
   // MARK: Extension messages
 
@@ -325,6 +356,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "rule":
       if let s = m["url"] as? String, let site = URL(string: s).flatMap(PolicyEngine.site) { policy.settings.siteRules[site] = (m["rule"] as? String).flatMap { SiteRule(rawValue: $0) } }
     case "forgetScripts": if let s = m["url"] as? String, let site = URL(string: s).flatMap(PolicyEngine.site) { policy.settings.scriptSites.remove(site) }
+    case "forgetUploads": if let s = m["url"] as? String, let site = URL(string: s).flatMap(PolicyEngine.site) { policy.settings.uploadSites.remove(site) }
     case "stop": stop()
     case "resume": policy.stopped = false
     case "askNewSites": if let on = m["on"] as? Bool { policy.settings.askNewSites = on }
@@ -335,7 +367,7 @@ struct LogEntry: Codable, Equatable { var time = Date(); var site: String; var a
     case "checkUpdate": Task { await updater?.check() }
     case "installUpdate": showUpdate()
     case "config":
-      return ["ok": true, "version": Version.current, "autoUpdate": policy.settings.autoUpdate, "assistant": policy.settings.assistant.rawValue, "update": updateState, "skills": skills(), "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(),
+      return ["ok": true, "version": Version.current, "autoUpdate": policy.settings.autoUpdate, "assistant": policy.settings.assistant.rawValue, "update": updateState, "skills": skills(), "askNewSites": policy.settings.askNewSites, "rules": policy.settings.siteRules.mapValues(\.rawValue), "scriptSites": policy.settings.scriptSites.sorted(), "uploadSites": policy.settings.uploadSites.sorted(),
               "log": readLog().suffix(200).reversed().map { ["time": $0.time.timeIntervalSince1970 * 1000, "site": $0.site, "action": $0.action, "outcome": $0.outcome] as [String: Any] }]
     case "state": break
     default: return [:]

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-orange">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-orange">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
   <img alt="macOS 27.3 or later" src="https://img.shields.io/badge/macOS-27.3%2B-lightgrey">
   <img alt="Runs Claude Code or Codex" src="https://img.shields.io/badge/runs-Claude%20Code%20or%20Codex-555">
@@ -86,7 +86,7 @@ The sidebar sits beside Safari and knows which tabs you have open. In full scree
 
 ### Approve each step
 
-Choose **Ask before acting** or **Act without asking**. Page code and file uploads are different: your Mac asks every time, unless you always allow code on that site.
+Choose **Ask before acting** or **Act without asking**. Page code and file uploads are different: your Mac asks every time, unless you always allow code or uploads on that site. The two are separate, and you can take either back in the settings.
 
 <p align="center">
   <img src="assets/screenshots/02-approve.png" alt="Claude wants to set the Cabin field to Pine Cabin. Buttons: Deny, Allow for this chat, Allow once" width="760">
@@ -94,13 +94,15 @@ Choose **Ask before acting** or **Act without asking**. Page code and file uploa
 
 ### Attach files
 
-Add a picture, PDF, text file or Word document to your message, or paste a screenshot. Claude can search for what it shows, compare it with a page, or put it on a website. Your Mac asks before each upload.
+Add a picture, PDF, text file or Word document to your message, or paste a screenshot. Claude can search for what it shows, compare it with a page, or put it on a website. Your Mac asks before each upload, unless you always allow uploads on that site.
 
 You can also attach a whole folder. Claude then finds the right file itself, by name or by what's inside. It can only look in that folder, only until the chat ends, and never at hidden files.
 
 ### Put things side by side
 
 Claude can open, move, resize and tidy up windows, and move tabs between them. It only closes windows that hold nothing but its own tabs.
+
+Several agents can work at once. Each Claude Code or Codex session gets its own window and doesn't see the tabs of the others.
 
 <p align="center">
   <img src="assets/screenshots/03-windows.png" alt="Two pages side by side, with Claude's comparison in the sidebar" width="760">

@@ -9,7 +9,7 @@ Lets Claude read and act in the user's real, signed-in Safari on macOS 27, the w
 Settled by the user. Raise a conflict with one of these before working around it.
 
 - **Own small core.** We write a compact codebase the user can audit. Ideas may come from [claude-for-safari](https://github.com/SDLLL/claude-for-safari) and MCPSafari, both credited. Copied code keeps its license notice.
-- **Claude works in its own tab group.** The toolbar button and settings control anything beyond it.
+- **Claude works in the Safari profile the user picks, in its own tabs.** There is no tab group (decided 2026-12-25, see `docs/architecture.md`). The toolbar button and settings control anything beyond its tabs.
 - **Safari's native hooks first.** Look for a Safari or macOS feature before simulating one.
 - **Personal build for now**, signed with an Apple Development certificate. `docs/notarize.md` will explain how others can notarize their own build.
 - **Public release later**, on GitHub and then the Claude plugin directory. Publishing, pushing and submitting wait for the user's request.
@@ -44,7 +44,7 @@ Extension code is plain JavaScript with no runtime dependencies.
 Every change preserves all of these. Changing one needs the user's explicit approval.
 
 1. **The app decides.** Every tool call passes through the one `PolicyEngine`, and the extension checks tab ownership again. Text from the model or a page can never widen access.
-2. **The allowed-tabs list is the boundary.** The tab group only makes it visible.
+2. **The allowed-tabs list is the boundary.** The orange border only makes it visible.
 3. **Other tabs are invisible**, titles and URLs included, until the user shares one.
 4. **Code enters allowed tabs only**, through `scripting.executeScript`. The manifest declares no always-on content scripts.
 5. **No network port.** The helper and app talk over the Unix socket. If native messaging can't wake the extension, ask the user before adding a port.
@@ -54,7 +54,7 @@ Every change preserves all of these. Changing one needs the user's explicit appr
 
 | Situation | Default |
 |---|---|
-| Read, click and type in Claude's group | Allowed |
+| Read, click and type in Claude's tabs | Allowed |
 | Blocked sites, including redirects to them | Refused everywhere |
 | Password, one-time code and card fields | Never read or filled |
 | Page JavaScript, file uploads | Native Mac prompt, per site |
@@ -69,11 +69,11 @@ Tool names and arguments match Claude in Chrome (`tabs_context`, `navigate`, `re
 
 ## Safari limits
 
-- Extensions have no `tabGroups`, `sidePanel` or `downloads` API. Tab groups go through Safari's Shortcuts actions, set up once by the user. The fallback is a dedicated Claude window under the same access rules.
+- Extensions have no `tabGroups`, `sidePanel` or `downloads` API. Claude gets a window of its own instead of a tab group.
 - There is no `debugger` API. Clicks and keys are simulated, and some sites ignore them. Console and network capture sees page-level activity only, from the first call onward.
 - Siri's page-context action is private to Apple.
 - Apple's own `safaridriver --mcp` is for testing websites and has no access to the user's personal Safari data. Document it as a companion.
-- The user must turn on the extension, approve its website access and add the shortcut by hand. Ask for these steps and wait.
+- The user must turn on the extension and approve its website access by hand. Ask for these steps and wait.
 - The signing certificate expires on 3 May 2027; the app then needs re-signing.
 
 Record new findings in `docs/` with the Safari version they were tested on.
@@ -82,8 +82,8 @@ Record new findings in `docs/` with the Safari version they were tested on.
 
 Finish each phase before starting the next.
 
-- **0. Prove the risky parts** with throwaway tests: building without Xcode, the extension surviving a restart, waking an idle extension, tab groups through Shortcuts, and capturing a window that is behind others. Report the results to the user before building on them.
-- **1. Secure connection:** `tabs_context`, `tabs_create`, `navigate`, `get_page_text`, toolbar button, Stop, activity log. Done when Claude reads a signed-in page in its group and cannot detect the user's other tabs.
+- **0. Prove the risky parts** with throwaway tests: building without Xcode, the extension surviving a restart, waking an idle extension, and capturing a window that is behind others. Report the results to the user before building on them.
+- **1. Secure connection:** `tabs_context`, `tabs_create`, `navigate`, `get_page_text`, toolbar button, Stop, activity log. Done when Claude reads a signed-in page in its own tab and cannot detect the user's other tabs.
 - **2. Everyday browsing:** the other core tools, iframes, shadow DOM, a "Claude is working here" indicator, settings. Done when Claude completes a multi-step form on the fixture site and in a real web app the user chooses.
 - **3. Native extras:** Safari features, developer tools, uploads, optional native input.
 - **4. GitHub-ready:** plugin and skill, Claude Desktop guide, README, `SECURITY.md`, MIT license with credits, CI, notarizing guide.
