@@ -3,7 +3,7 @@
 <h1 align="center">Cablespan</h1>
 
 <p align="center">
-  <strong>Claude or Codex in the Safari you already use: signed in, in plain sight, and under your control.</strong><br>
+  <strong>Claude or Codex in the Safari you already use: signed in and under your control.</strong><br>
   Ask about the page you have open, let it fill in forms and compare tabs,<br>
   and approve what it does before it happens.
 </p>
